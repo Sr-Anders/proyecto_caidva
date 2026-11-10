@@ -6,10 +6,9 @@
   <meta content="web_standard" name="shell-type">
   <title>CAIDV Anzoátegui</title>
 
-  <!-- Google Fonts -->
-  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" rel="stylesheet">
-  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet">
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@100..900&amp;display=swap" rel="stylesheet">
+  <!-- Local fonts -->
+  <link rel="stylesheet" href="{{ url_for('static', filename='icons/material-symbols.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='fonts/inter.css') }}">
 
   <!-- Base Styles -->
   <style>
@@ -397,7 +396,7 @@
           <!-- Main Photo Feature -->
           <div class="lg:col-span-5 flex flex-col">
             <div class="group relative rounded-xl overflow-hidden shadow-md bg-surface-container-lowest">
-              <img alt="Equipo directivo y docente del CAIDVA posando junto al estandarte institucional con el lema No Mires por Mí, Enséñame a Ver" class="w-full h-80 object-cover object-center group-hover:scale-105 transition-transform duration-500" src="https://lh3.googleusercontent.com/aida-public/AB6AXuA_jiRkP3BbIPFuotGN2mwmsFSYL-GfBZ5QpNZN0-Mx9H7QVHap7JMS25jQwQPApZApJufo2DXeGH0VveUAwtN7dfQDB_YauRWDxXlcMX6rLLXj8fxDjeh05UJuSY8Vw4kwAc4_82-DKT_k3_V3nAeJVpTph6rggNvR_KEDleNpWwo39LN9b3P8EaDBb_rri0HfriUlAOdFy7uuWUN3UlL4Uuj4ZfYNJF9bM05MJ4hNEFBURTs5eBwskgJvBiScEnvbCRZ1FL8vDYbc2Vc">
+              <img alt="Equipo directivo y docente del CAIDVA posando junto al estandarte institucional con el lema No Mires por Mí, Enséñame a Ver" class="w-full h-80 object-cover object-center group-hover:scale-105 transition-transform duration-500" src="{{ url_for('static', filename='img/caidva3 (1).jpg') }}">]]">
               <div class="p-5 bg-surface-container-lowest flex flex-col gap-1.5 text-center">
                 <div class="flex items-center justify-center">
                   <span class="inline-flex items-center gap-1.5 font-label-sm text-label-sm text-secondary font-semibold uppercase tracking-wider">
@@ -433,7 +432,7 @@
             <!-- Card 1 -->
             <div class="flex flex-col rounded-xl overflow-hidden bg-surface-container-lowest shadow-sm hover:shadow-md transition-shadow">
               <div class="h-64 overflow-hidden bg-surface-container-high">
-                <img alt="Interacción formativa y registro en las instalaciones del centro CAIDVA" class="w-full h-full object-cover object-top hover:scale-105 transition-transform duration-500" src="https://lh3.googleusercontent.com/aida-public/AB6AXuAKfu-3eD6fOqZSIjQ88R34Ucdlezkqh49Nb3EwiA44JQjTxIj4gka8aAcwxu25Bjf782IIeBJPC7M-z8zg23LHFee7Q0R5d1-9Z_yYyQ0LFKgJc4mB2PX_ePb-sWJ_cabDGo05A8p8K2lw7lCn3tohOgWxV7XZKSW7h45Q9Phjx3ilp5mTszb59KAap6p7H1u8kTfg54XzqOzya0GDaNbvyc7QvQBGFYgm_4zHz9ANCJP-e0a00GuCAw">
+                <img alt="Interacción formativa y registro en las instalaciones del centro CAIDVA" class="w-full h-full object-cover object-top hover:scale-105 transition-transform duration-500" src="{{ url_for('static', filename='img/IMG_20200206_084139620.jpg') }}">
               </div>
               <div class="p-5 flex flex-col gap-2 text-center">
                 <div class="flex items-center gap-1.5 text-secondary font-label-sm text-label-sm font-semibold uppercase justify-center">
@@ -450,7 +449,7 @@
             <!-- Card 2 -->
             <div class="flex flex-col rounded-xl overflow-hidden bg-surface-container-lowest shadow-sm hover:shadow-md transition-shadow">
               <div class="h-64 overflow-hidden bg-surface-container-high">
-                <img alt="Personal docente y administrativo del CAIDVA en el recinto institucional" class="w-full h-full object-cover object-top hover:scale-105 transition-transform duration-500" src="https://lh3.googleusercontent.com/aida-public/AB6AXuAUvfzZiBRI61926mVMAmEvZ1tstNdtDf38Rt8GJD79jshSr6st4yLy3-2vYdarA2O6ctvIqBMeyFqS5y1SRGWPq8t4ed2XAD1f4zvSAyYZA5iFKleGit1yjeIOffRrAPng9ensfF4NWIgrWaNX-4D9n_16bXN5ldSSzWVp6ss5VDLVVmv2k2JvjsXqaTSS7C2PMmBDYO_EeqvQRIzTfGFJjp53vzMkUKANcaHiZFVtZ4vkDY21sBVH5Q">
+                <img alt="Personal docente y administrativo del CAIDVA en el recinto institucional" class="w-full h-full object-cover object-top hover:scale-105 transition-transform duration-500" src="{{ url_for('static', filename='img/IMG_20200206_084135067.jpg') }}">
               </div>
               <div class="p-5 flex flex-col gap-2 text-center">
                 <div class="flex items-center gap-1.5 text-secondary font-label-sm text-label-sm font-semibold uppercase justify-center">
@@ -467,7 +466,7 @@
             <!-- Card 3 -->
             <div class="flex flex-col rounded-xl overflow-hidden bg-surface-container-lowest shadow-sm hover:shadow-md transition-shadow">
               <div class="h-64 overflow-hidden bg-surface-container-high">
-                <img alt="Docentes y especialistas del CAIDVA en dinámicas pedagógicas y adaptativas" class="w-full h-full object-cover object-top hover:scale-105 transition-transform duration-500" src="https://lh3.googleusercontent.com/aida-public/AB6AXuD9mTYR7SHWjUlMXx47rEvXJhgMcptItSoBtndxgtggY8BZJKBjAkSpAZPB-_Kr3ZmTpaYCIyOsfiM6_Wbv_H2X9fXJj-mqM6i--4GGbJldVCH09nsaEBaNGhAD0Bw_L0DzqL7WmjiITmiJADfoQ145poEeWTIA4zMCWpBDliKnyk80TX0817XNM2QsqgdtGEJ62Z8nZ-kKBDR369zpGBB8Tr5IpPqNsB3XohP6GGFAMcyrbN59bbr4Ig">
+                <img alt="Docentes y especialistas del CAIDVA en dinámicas pedagógicas y adaptativas" class="w-full h-full object-cover object-top hover:scale-105 transition-transform duration-500" src="{{ url_for('static', filename='img/IMG_20200206_081611142.jpg') }}">
               </div>
               <div class="p-5 flex flex-col gap-2 text-center">
                 <div class="flex items-center gap-1.5 text-secondary font-label-sm text-label-sm font-semibold uppercase justify-center">
@@ -659,7 +658,7 @@
           <img 
             alt="Adultos con deficiencia visual en la cocina del CAIDV aprendiendo técnicas de preparación de alimentos e independencia culinaria con facilitadores." 
             class="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105" 
-            src="https://lh3.googleusercontent.com/aida-public/AB6AXuDE9zD0oyEVyrI-yizVUc7adrkBcSqND21xwt_dj4QtK0yaG3gJxmse87YyWPHdHZj71MTJ0sGo06SRfwc7D638WaGncQ620G2lhxSpCkuolx1SqrE1iteM4n5UAoT5WGFLKI2iF6KrQ4UBUdvJEgbiaVVHGg82eDJ7YF-Bc9fsSS9KxnA1saZJHJkTlgrGgfzRjiTyp8Bvp2SsY78QiHFoUABjiUIG_MEAiYIxeeVTAHq01t-ukYYYwg"
+            src="{{ url_for('static', filename='img/cocina.jpg') }}"
           >
           <div class="absolute bottom-0 inset-x-0 bg-gradient-to-t from-primary/80 via-primary/40 to-transparent p-6 text-on-primary">
             <span class="font-label-md text-label-md font-semibold tracking-wide uppercase text-secondary-fixed">
@@ -838,7 +837,7 @@
           <img 
             alt="Hombre con deficiencia visual utilizando una computadora portátil con audífonos y software lector de pantalla en el centro de capacitación." 
             class="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105" 
-            src="https://lh3.googleusercontent.com/aida-public/AB6AXuBD0Hv-7Y7B2wxRGN6AjWevh-CD3z4BtCupQ0FmhefYjHPNrgUJbY642-Qg3ww2oCokZBnX-7Qn1iX8_rmNe_XzMRhfRZhmUmhs4K0_-5fO8fiyWU-OX7k9fFsPmlCt91D3_44tTjqBvmfRGhQnmF9G5mVCBl1gaKe3hAVDCjk7H1XJUS6bO_InU1vpxbyqYGQKYhIHBuISBMo1ztejX2PZ9t3aKcr8vs2wiNkAcX8HBfBCE-oZLOGjEA"
+            src="{{ url_for('static', filename='img/invidente-computadora.jpg') }}"
           >
           <div class="absolute bottom-0 inset-x-0 bg-gradient-to-t from-primary/80 via-primary/30 to-transparent p-6 text-on-primary">
             <span class="font-label-md text-label-md font-semibold tracking-wide uppercase text-secondary-fixed">
@@ -881,7 +880,7 @@
               <img 
                 alt="Atletas con discapacidad visual compitiendo en un partido de goalball en cancha techada con balón sonoro y marcas táctiles en el suelo." 
                 class="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105" 
-                src="https://lh3.googleusercontent.com/aida-public/AB6AXuCrAy_m6TpXwA1hLL8jeyf8IC8jekleZVp97TehBHWLgkLA-c0knROSx8NyFQj75ZLygF0p_pb_3qVM8iQiZk9slDf54PfQnwcQOF53T3yUPukv9jUYeZH7zB7VfLfgkfzcufQeQbkxEaJAf4pd-0BIOf1qcgIS1ao-TmEBOMkYEW39qR1lZFhlGHgSq41aAg820pKl5H7CDROBfaL6hmMRXTIGHBXKmCCoPmKeECYDHf58GrI4CoHRXQ"
+                src="{{ url_for('static', filename='img/golbol.jpg') }}"
               >
               <div class="absolute bottom-0 inset-x-0 bg-gradient-to-t from-primary/80 via-primary/40 to-transparent p-6 text-on-primary">
                 <span class="font-label-md text-label-md font-semibold tracking-wide uppercase text-secondary-fixed">
