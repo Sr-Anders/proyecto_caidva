@@ -9,6 +9,7 @@
   <link rel="stylesheet" href="{{ url_for('static', filename='fonts/inter.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='icons/material-symbols.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/page-transitions.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/review-actions.css') }}">
 
   <script>
     tailwind.config = {
@@ -312,7 +313,7 @@
                 <th class="py-3.5 px-4 text-center" scope="col">Cédula de Identidad</th>
                 <th class="py-3.5 px-4 text-center" scope="col">Edad / Nacimiento</th>
                 <th class="py-3.5 px-4 text-center" scope="col">Teléfono de Contacto</th>
-                <th class="py-3.5 px-4 text-center" scope="col">Estado Expediente</th>
+                <th class="py-3.5 px-4 text-center" scope="col">Acciones</th>
               </tr>
             </thead>
             <tbody class="divide-y divide-slate-100 bg-white" id="alumnos-table-body">
@@ -324,23 +325,14 @@
                   <td class="py-3.5 px-4 text-center text-sm text-slate-700">{{ alumno.FecNacAlum }}</td>
                   <td class="py-3.5 px-4 text-center text-sm text-slate-700">{{ alumno.NumTelAlum }}</td>
                   <td class="py-3.5 px-4 text-center text-sm text-slate-700">
-
-                    <!-- Formulario para Aprobar -->  
-                    <form action="{{ url_for('aprobar_preinscripcion', cedula=alumno.CedAlum) }}" method="POST" style="display:inline;">
-                        <button type="submit" class="btn btn-success btn-sm">Aceptar</button>
-                    </form>
-
-                    <!-- Formulario para En Revisión ---->
-                    <form action="{{ url_for('en_revision_preinscripcion', cedula=alumno.CedAlum) }}" method="POST" style="display:inline;">
-                        <button type="submit" class="btn btn-warning btn-sm">En Revisión</button>
-                    </form>
-
-                    <!-- Formulario para Denegar -->
-                    <form action="{{ url_for('denegar_preinscripcion', cedula=alumno.CedAlum) }}" method="POST" style="display:inline;">
-                        <button type="submit" class="btn btn-danger btn-sm">Denegar</button>
-                    </form>
-
-                    
+                    <div class="review-actions">
+                      <form action="{{ url_for('en_revision_preinscripcion', cedula=alumno.CedAlum) }}" method="POST">
+                        <button type="submit" class="review-action review-action--pending">
+                          <span class="material-symbols-outlined" aria-hidden="true">schedule</span>
+                          Agendar Revisión
+                        </button>
+                      </form>
+                    </div>
                   </td>
                 </tr>
                 {% else %}

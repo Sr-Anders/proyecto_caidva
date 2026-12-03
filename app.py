@@ -181,30 +181,6 @@ def pre_registros():
 
     return redirect(url_for('login'))
 
-@app.route('/preinscripcion/aprobar/<cedula>', methods=['POST'])
-def aprobar_preinscripcion(cedula):
-    conn = get_db()
-    cursor = conn.cursor()
-
-    cursor.execute("UPDATE alumno SET EstadoAlum = 'Aprobado' WHERE CedAlum = %s", (cedula,))
-    conn.commit()
-    cursor.close()
-    conn.close()
-    flash(f'Pre-inscripción del estudiante con cédula {cedula} aprobada.', 'success')
-    return redirect(url_for('pre_registros'))
-
-@app.route('/preinscripcion/denegar/<cedula>', methods=['POST'])
-def denegar_preinscripcion(cedula):
-    conn = get_db()
-    cursor = conn.cursor()
-
-    cursor.execute("UPDATE alumno SET EstadoAlum = 'Denegado' WHERE CedAlum = %s", (cedula,))
-    conn.commit()
-    cursor.close()
-    conn.close()
-    flash(f'Pre-inscripción del estudiante con cédula {cedula} denegada.', 'warning')
-    return redirect(url_for('pre_registros'))
-
 @app.route('/preinscripcion/en_revision/<cedula>', methods=['POST'])
 def en_revision_preinscripcion(cedula):
     conn = get_db()
@@ -217,6 +193,39 @@ def en_revision_preinscripcion(cedula):
 
     flash(f'Pre-inscripción del estudiante con cédula {cedula} en revisión.', 'info')
     return redirect(url_for('pre_registros'))
+
+def _actualizar_estado_revision(cedula, estado, mensaje, categoria):
+    if session.get('rol') != 'administrador':
+        return redirect(url_for('login'))
+
+    conn = get_db()
+    try:
+        cursor = conn.cursor()
+        try:
+            cursor.execute(
+                "UPDATE alumno SET EstadoAlum = %s WHERE CedAlum = %s AND EstadoAlum = %s",
+                (estado, cedula, 'En Revisión')
+            )
+            actualizado = cursor.rowcount
+            conn.commit()
+        finally:
+            cursor.close()
+    finally:
+        conn.close()
+
+    if actualizado:
+        flash(f'Expediente {cedula} {mensaje}.', categoria)
+    else:
+        flash('El expediente ya no está en revisión o no existe.', 'warning')
+    return redirect(url_for('en_revision'))
+
+@app.route('/revision/aprobar/<cedula>', methods=['POST'])
+def aprobar_revision(cedula):
+    return _actualizar_estado_revision(cedula, 'Aprobado', 'aprobado', 'success')
+
+@app.route('/revision/denegar/<cedula>', methods=['POST'])
+def denegar_revision(cedula):
+    return _actualizar_estado_revision(cedula, 'Denegado', 'denegado', 'warning')
 
 @app.route('/en_revision')
 def en_revision():

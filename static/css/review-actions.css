@@ -1,0 +1,78 @@
+.review-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+}
+
+.review-actions form {
+  display: inline-flex;
+  margin: 0;
+}
+
+.review-action {
+  display: inline-flex;
+  min-height: 2.25rem;
+  align-items: center;
+  justify-content: center;
+  gap: 0.375rem;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid transparent;
+  border-radius: 0.625rem;
+  font-size: 0.75rem;
+  line-height: 1rem;
+  font-weight: 600;
+  white-space: nowrap;
+  box-shadow: 0 1px 2px rgb(15 23 42 / 0.08);
+  cursor: pointer;
+  transition: background-color 150ms ease, border-color 150ms ease, box-shadow 150ms ease, transform 150ms ease;
+}
+
+.review-action:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 4px 8px rgb(15 23 42 / 0.12);
+}
+
+.review-action:active {
+  transform: translateY(0);
+}
+
+.review-action:focus-visible {
+  outline: 2px solid #2563eb;
+  outline-offset: 2px;
+}
+
+.review-action .material-symbols-outlined {
+  font-size: 1rem;
+}
+
+.review-action--approve {
+  color: #047857;
+  background: #ecfdf5;
+  border-color: #a7f3d0;
+}
+
+.review-action--approve:hover {
+  background: #d1fae5;
+}
+
+.review-action--pending {
+  color: #b45309;
+  background: #fffbeb;
+  border-color: #fde68a;
+}
+
+.review-action--pending:hover {
+  background: #fef3c7;
+}
+
+.review-action--deny {
+  color: #be123c;
+  background: #fff1f2;
+  border-color: #fecdd3;
+}
+
+.review-action--deny:hover {
+  background: #ffe4e6;
+}
