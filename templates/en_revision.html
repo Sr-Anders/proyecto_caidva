@@ -357,6 +357,14 @@
                           Denegar
                         </button>
                       </form>
+                      {% if alumno.WhatsAppUrl %}
+                        <a class="review-action review-action--whatsapp" href="{{ alumno.WhatsAppUrl }}" rel="noopener noreferrer" target="_blank">
+                          <span class="material-symbols-outlined" aria-hidden="true">chat</span>
+                          Notificar por WhatsApp
+                        </a>
+                      {% else %}
+                        <span class="review-action-note">WhatsApp no disponible</span>
+                      {% endif %}
                     </div>
                   </td>
                 </tr>

@@ -3,6 +3,8 @@ from datetime import datetime
 import mysql.connector
 import os
 import io
+import re
+from urllib.parse import urlencode
 from werkzeug.utils import secure_filename
 from reportlab.pdfgen import canvas
 from reportlab.lib.pagesizes import letter
@@ -23,6 +25,30 @@ db_config = {
 
 def get_db():
     return mysql.connector.connect(**db_config)
+
+def _crear_enlace_whatsapp(alumno):
+    if not alumno.get('AceptaWhatsApp') or not alumno.get('FechaCitaRevision'):
+        return None
+
+    digitos = re.sub(r'\D', '', str(alumno.get('NumTelAlum') or ''))
+    if digitos.startswith('00'):
+        digitos = digitos[2:]
+    if len(digitos) == 11 and digitos.startswith('0'):
+        digitos = '58' + digitos[1:]
+    elif len(digitos) == 10:
+        digitos = '58' + digitos
+
+    if not 8 <= len(digitos) <= 15:
+        return None
+
+    nombre = ' '.join(filter(None, (alumno.get('NomAlum'), alumno.get('ApeAlum'))))
+    fecha = alumno['FechaCitaRevision'].strftime('%d/%m/%Y a las %H:%M')
+    mensaje = (
+        f'Hola {nombre}. Le contactamos de CAIDVA Anzoátegui para informarle '
+        f'que su cita de revisión está programada para el {fecha}. '
+        'Si necesita confirmar o cambiar la cita, comuníquese con el centro.'
+    )
+    return f"https://wa.me/{digitos}?{urlencode({'text': mensaje})}"
 
 @app.route('/')
 def index():
@@ -62,6 +88,7 @@ def registro():
         fec_nac = request.form['fec_nac']
         linea_atencion = request.form['linea_atencion']
         tel_alum = request.form['tel_alum']
+        acepta_whatsapp = request.form.get('acepta_whatsapp') == 'on'
 
         
         # Manejo del archivo del informe médico
@@ -99,9 +126,9 @@ def registro():
 
             # 3. Guardar los datos del estudiante
             cursor.execute("""
-                INSERT INTO alumno (NomAlum, ApeAlum, CedAlum, CodInsEdu, FecNacAlum, GradoConAlum, InfMedAlum, NumTelAlum) 
-                VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
-            """, (nombres_alum, apellidos_alum, ced_alum, cod_ins_edu, fec_nac, grado_con_alum, inf_med_path, tel_alum))
+                INSERT INTO alumno (NomAlum, ApeAlum, CedAlum, CodInsEdu, FecNacAlum, GradoConAlum, InfMedAlum, NumTelAlum, AceptaWhatsApp)
+                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)
+            """, (nombres_alum, apellidos_alum, ced_alum, cod_ins_edu, fec_nac, grado_con_alum, inf_med_path, tel_alum, acepta_whatsapp))
             conn.commit()
             flash('¡Registro completado con éxito! Ahora puede iniciar sesión con su correo y contraseña.', 'success')
         except Exception as e:
@@ -284,6 +311,9 @@ def en_revision():
 
         cursor.close()
         conn.close()
+        for alumno in alumnos_en_revision:
+            alumno['WhatsAppUrl'] = _crear_enlace_whatsapp(alumno)
+
         return render_template('en_revision.html', alumnos=alumnos_en_revision, total_revision=total_revision, total_pendientes=total_pendientes, total_matriculados=total_matriculados, total_denegados=total_denegados)
     return redirect(url_for('login'))
 

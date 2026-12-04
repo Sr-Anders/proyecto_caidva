@@ -77,6 +77,22 @@
   background: #ffe4e6;
 }
 
+.review-action--whatsapp {
+  color: #047857;
+  background: #ecfdf5;
+  border-color: #a7f3d0;
+  text-decoration: none;
+}
+
+.review-action--whatsapp:hover {
+  background: #d1fae5;
+}
+
+.review-action-note {
+  color: #64748b;
+  font-size: 0.75rem;
+}
+
 .review-scheduler {
   width: min(100% - 2rem, 30rem);
   max-width: none;
