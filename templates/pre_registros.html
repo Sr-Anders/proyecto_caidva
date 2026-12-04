@@ -178,7 +178,18 @@
 
     <!-- Main Content Container -->
     <main class="flex-1 p-4 md:p-6 lg:p-8 space-y-6 max-w-7xl mx-auto w-full">
-      
+      {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+          <div class="space-y-2" role="status" aria-live="polite">
+            {% for category, message in messages %}
+              <div class="rounded-xl border px-4 py-3 text-sm font-medium {% if category == 'success' %}border-emerald-200 bg-emerald-50 text-emerald-800{% else %}border-amber-200 bg-amber-50 text-amber-800{% endif %}">
+                {{ message }}
+              </div>
+            {% endfor %}
+          </div>
+        {% endif %}
+      {% endwith %}
+
       <!-- Welcome Header -->
       <div class="flex flex-col md:flex-row md:items-center justify-between gap-3 bg-white p-5 md:p-6 rounded-2xl border border-slate-200 shadow-xs">
         <div>
@@ -326,12 +337,15 @@
                   <td class="py-3.5 px-4 text-center text-sm text-slate-700">{{ alumno.NumTelAlum }}</td>
                   <td class="py-3.5 px-4 text-center text-sm text-slate-700">
                     <div class="review-actions">
-                      <form action="{{ url_for('en_revision_preinscripcion', cedula=alumno.CedAlum) }}" method="POST">
-                        <button type="submit" class="review-action review-action--pending">
-                          <span class="material-symbols-outlined" aria-hidden="true">schedule</span>
-                          Agendar Revisión
-                        </button>
-                      </form>
+                      <button
+                        type="button"
+                        class="review-action review-action--pending"
+                        data-action="{{ url_for('en_revision_preinscripcion', cedula=alumno.CedAlum) }}"
+                        data-student="{{ alumno.NomAlum }} {{ alumno.ApeAlum }}"
+                        onclick="openReviewScheduler(this)">
+                        <span class="material-symbols-outlined" aria-hidden="true">event</span>
+                        Agendar Revisión
+                      </button>
                     </div>
                   </td>
                 </tr>
@@ -343,6 +357,40 @@
             </tbody>
           </table>
         </div>
+
+        <dialog class="review-scheduler" id="review-scheduler" aria-labelledby="review-scheduler-title">
+          <form action="#" class="review-scheduler__form" id="review-scheduler-form" method="POST">
+            <div class="review-scheduler__header">
+              <div class="review-scheduler__heading">
+                <span class="material-symbols-outlined" aria-hidden="true">event_available</span>
+                <div>
+                  <h2 id="review-scheduler-title">Agendar revisión</h2>
+                  <p>Cita para <strong id="review-scheduler-student"></strong></p>
+                </div>
+              </div>
+              <button class="review-scheduler__close" type="button" aria-label="Cerrar" onclick="closeReviewScheduler()">
+                <span class="material-symbols-outlined" aria-hidden="true">close</span>
+              </button>
+            </div>
+
+            <div class="review-scheduler__fields">
+              <label class="review-scheduler__label" for="review-date">Fecha de la cita</label>
+              <input class="review-scheduler__input" id="review-date" name="fecha_cita" type="date" required>
+
+              <label class="review-scheduler__label" for="review-time">Hora de la cita</label>
+              <input class="review-scheduler__input" id="review-time" name="hora_cita" type="time" required>
+              <p class="review-scheduler__help">Al confirmar, el expediente pasará a la sección «En revisión».</p>
+            </div>
+
+            <div class="review-scheduler__footer">
+              <button class="review-scheduler__cancel" type="button" onclick="closeReviewScheduler()">Cancelar</button>
+              <button class="review-scheduler__submit" type="submit">
+                <span class="material-symbols-outlined" aria-hidden="true">check</span>
+                Confirmar cita
+              </button>
+            </div>
+          </form>
+        </dialog>
 
         <!-- Empty Results Message -->
         <div class="hidden py-12 px-4 text-center" id="no-results">
@@ -399,6 +447,26 @@
   <script>
     let currentCategory = 'all';
     let currentSearchTerm = '';
+
+    function openReviewScheduler(button) {
+      const dialog = document.getElementById('review-scheduler');
+      const form = document.getElementById('review-scheduler-form');
+      const dateInput = document.getElementById('review-date');
+
+      form.action = button.dataset.action;
+      document.getElementById('review-scheduler-student').textContent = button.dataset.student;
+      dateInput.value = '';
+      document.getElementById('review-time').value = '';
+
+      const today = new Date();
+      today.setMinutes(today.getMinutes() - today.getTimezoneOffset());
+      dateInput.min = today.toISOString().slice(0, 10);
+      dialog.showModal();
+    }
+
+    function closeReviewScheduler() {
+      document.getElementById('review-scheduler').close();
+    }
 
     function toggleSidebarMobile() {
       const sidebar = document.getElementById('sidebar');

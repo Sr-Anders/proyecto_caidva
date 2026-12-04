@@ -324,6 +324,7 @@
                 <th class="py-3.5 px-4 text-center" scope="col">Cédula de Identidad</th>
                 <th class="py-3.5 px-4 text-center" scope="col">Edad / Nacimiento</th>
                 <th class="py-3.5 px-4 text-center" scope="col">Teléfono de Contacto</th>
+                <th class="py-3.5 px-4 text-center" scope="col">Cita de revisión</th>
                 <th class="py-3.5 px-4 text-center" scope="col">Acciones</th>
               </tr>
             </thead>
@@ -335,6 +336,13 @@
                   <td class="py-3.5 px-4 text-center text-sm text-slate-700">{{ alumno.CedAlum }}</td>
                   <td class="py-3.5 px-4 text-center text-sm text-slate-700">{{ alumno.FecNacAlum }}</td>
                   <td class="py-3.5 px-4 text-center text-sm text-slate-700">{{ alumno.NumTelAlum }}</td>
+                  <td class="py-3.5 px-4 text-center text-sm text-slate-700">
+                    {% if alumno.FechaCitaRevision %}
+                      {{ alumno.FechaCitaRevision.strftime('%d/%m/%Y %H:%M') }}
+                    {% else %}
+                      <span class="text-slate-400">Sin fecha asignada</span>
+                    {% endif %}
+                  </td>
                   <td class="py-3.5 px-4 text-center text-sm text-slate-700">
                     <div class="review-actions">
                       <form action="{{ url_for('aprobar_revision', cedula=alumno.CedAlum) }}" method="POST">

@@ -76,3 +76,157 @@
 .review-action--deny:hover {
   background: #ffe4e6;
 }
+
+.review-scheduler {
+  width: min(100% - 2rem, 30rem);
+  max-width: none;
+  padding: 0;
+  border: 1px solid #e2e8f0;
+  border-radius: 1rem;
+  color: #1e293b;
+  box-shadow: 0 24px 60px rgb(15 23 42 / 0.24);
+}
+
+.review-scheduler::backdrop {
+  background: rgb(15 23 42 / 0.55);
+  backdrop-filter: blur(2px);
+}
+
+.review-scheduler__form {
+  padding: 1.5rem;
+}
+
+.review-scheduler__header,
+.review-scheduler__heading,
+.review-scheduler__footer {
+  display: flex;
+  align-items: center;
+}
+
+.review-scheduler__header {
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.review-scheduler__heading {
+  gap: 0.75rem;
+}
+
+.review-scheduler__heading > .material-symbols-outlined {
+  display: grid;
+  width: 2.75rem;
+  height: 2.75rem;
+  flex: none;
+  place-items: center;
+  border-radius: 0.75rem;
+  color: #2563eb;
+  background: #eff6ff;
+  font-size: 1.5rem;
+}
+
+.review-scheduler__heading h2 {
+  margin: 0;
+  color: #0f172a;
+  font-size: 1.125rem;
+  font-weight: 700;
+}
+
+.review-scheduler__heading p {
+  margin: 0.25rem 0 0;
+  color: #64748b;
+  font-size: 0.875rem;
+}
+
+.review-scheduler__close {
+  display: grid;
+  width: 2.25rem;
+  height: 2.25rem;
+  flex: none;
+  place-items: center;
+  border: 0;
+  border-radius: 0.625rem;
+  color: #64748b;
+  background: transparent;
+  cursor: pointer;
+}
+
+.review-scheduler__close:hover {
+  color: #0f172a;
+  background: #f1f5f9;
+}
+
+.review-scheduler__fields {
+  display: grid;
+  gap: 0.625rem;
+  margin-top: 1.5rem;
+}
+
+.review-scheduler__label {
+  color: #334155;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.review-scheduler__input {
+  width: 100%;
+  min-height: 2.75rem;
+  padding: 0.625rem 0.75rem;
+  border: 1px solid #cbd5e1;
+  border-radius: 0.625rem;
+  color: #0f172a;
+  background: #fff;
+  font: inherit;
+}
+
+.review-scheduler__input:focus {
+  border-color: #2563eb;
+  outline: 2px solid rgb(37 99 235 / 0.2);
+}
+
+.review-scheduler__help {
+  margin: 0.25rem 0 0;
+  color: #64748b;
+  font-size: 0.75rem;
+  line-height: 1.25rem;
+}
+
+.review-scheduler__footer {
+  justify-content: flex-end;
+  gap: 0.625rem;
+  margin-top: 1.5rem;
+}
+
+.review-scheduler__cancel,
+.review-scheduler__submit {
+  display: inline-flex;
+  min-height: 2.5rem;
+  align-items: center;
+  justify-content: center;
+  gap: 0.375rem;
+  padding: 0.625rem 0.875rem;
+  border: 1px solid transparent;
+  border-radius: 0.625rem;
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.review-scheduler__cancel {
+  border-color: #e2e8f0;
+  color: #475569;
+  background: #fff;
+}
+
+.review-scheduler__cancel:hover {
+  background: #f8fafc;
+}
+
+.review-scheduler__submit {
+  color: #fff;
+  background: #2563eb;
+}
+
+.review-scheduler__submit:hover {
+  background: #1d4ed8;
+}

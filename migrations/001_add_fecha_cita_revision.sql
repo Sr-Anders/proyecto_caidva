@@ -1,0 +1,2 @@
+ALTER TABLE alumno
+ADD COLUMN FechaCitaRevision DATETIME NULL;

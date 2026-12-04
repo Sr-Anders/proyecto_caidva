@@ -1,4 +1,5 @@
 from flask import Flask, render_template, request, redirect, url_for, session, flash, send_file
+from datetime import datetime
 import mysql.connector
 import os
 import io
@@ -183,15 +184,43 @@ def pre_registros():
 
 @app.route('/preinscripcion/en_revision/<cedula>', methods=['POST'])
 def en_revision_preinscripcion(cedula):
+    if session.get('rol') != 'administrador':
+        return redirect(url_for('login'))
+
+    try:
+        cita = datetime.strptime(
+            f"{request.form.get('fecha_cita', '')} {request.form.get('hora_cita', '')}",
+            '%Y-%m-%d %H:%M'
+        )
+    except ValueError:
+        flash('Seleccione una fecha y hora válidas para la cita.', 'warning')
+        return redirect(url_for('pre_registros'))
+
+    if cita <= datetime.now():
+        flash('La cita debe programarse para una fecha y hora futuras.', 'warning')
+        return redirect(url_for('pre_registros'))
+
     conn = get_db()
-    cursor = conn.cursor()
+    try:
+        cursor = conn.cursor()
+        try:
+            cursor.execute(
+                """UPDATE alumno
+                   SET EstadoAlum = 'En Revisión', FechaCitaRevision = %s
+                   WHERE CedAlum = %s AND EstadoAlum = 'Pendiente'""",
+                (cita, cedula)
+            )
+            actualizado = cursor.rowcount
+            conn.commit()
+        finally:
+            cursor.close()
+    finally:
+        conn.close()
 
-    cursor.execute("UPDATE alumno SET EstadoAlum = 'En Revisión' WHERE CedAlum = %s", (cedula,))
-    conn.commit()
-    cursor.close()
-    conn.close()
-
-    flash(f'Pre-inscripción del estudiante con cédula {cedula} en revisión.', 'info')
+    if actualizado:
+        flash(f'Cita agendada para el {cita.strftime("%d/%m/%Y a las %H:%M")}.', 'success')
+    else:
+        flash('El expediente ya no está pendiente o no existe.', 'warning')
     return redirect(url_for('pre_registros'))
 
 def _actualizar_estado_revision(cedula, estado, mensaje, categoria):
