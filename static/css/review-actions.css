@@ -93,6 +93,42 @@
   font-size: 0.75rem;
 }
 
+.review-notification {
+  display: inline-flex;
+  min-height: 2.25rem;
+  align-items: center;
+  justify-content: center;
+  gap: 0.375rem;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid transparent;
+  border-radius: 0.625rem;
+  font-size: 0.75rem;
+  line-height: 1rem;
+  font-weight: 600;
+}
+
+.review-notification .material-symbols-outlined {
+  font-size: 1rem;
+}
+
+.review-notification--sent {
+  color: #047857;
+  background: #ecfdf5;
+  border-color: #a7f3d0;
+}
+
+.review-notification--pending {
+  color: #475569;
+  background: #f8fafc;
+  border-color: #cbd5e1;
+  cursor: pointer;
+}
+
+.review-notification--pending:hover {
+  color: #1e293b;
+  background: #f1f5f9;
+}
+
 .review-scheduler {
   width: min(100% - 2rem, 30rem);
   max-width: none;

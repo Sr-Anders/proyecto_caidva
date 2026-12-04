@@ -360,8 +360,21 @@
                       {% if alumno.WhatsAppUrl %}
                         <a class="review-action review-action--whatsapp" href="{{ alumno.WhatsAppUrl }}" rel="noopener noreferrer" target="_blank">
                           <span class="material-symbols-outlined" aria-hidden="true">chat</span>
-                          Notificar por WhatsApp
+                          Abrir WhatsApp
                         </a>
+                        {% if alumno.WhatsAppNotificado %}
+                          <span class="review-notification review-notification--sent">
+                            <span class="material-symbols-outlined" aria-hidden="true">task_alt</span>
+                            Notificado {{ alumno.FechaNotificacionWhatsApp.strftime('%d/%m/%Y %H:%M') }}
+                          </span>
+                        {% else %}
+                          <form action="{{ url_for('marcar_notificado_whatsapp', cedula=alumno.CedAlum) }}" method="POST" onsubmit="return confirm('Confirma que ya enviaste el mensaje desde WhatsApp?');">
+                            <button type="submit" class="review-notification review-notification--pending" title="Marca esto solo después de pulsar Enviar en WhatsApp">
+                              <span class="material-symbols-outlined" aria-hidden="true">mark_chat_read</span>
+                              Marcar como notificado
+                            </button>
+                          </form>
+                        {% endif %}
                       {% else %}
                         <span class="review-action-note">WhatsApp no disponible</span>
                       {% endif %}

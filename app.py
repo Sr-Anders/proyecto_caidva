@@ -233,7 +233,10 @@ def en_revision_preinscripcion(cedula):
         try:
             cursor.execute(
                 """UPDATE alumno
-                   SET EstadoAlum = 'En Revisión', FechaCitaRevision = %s
+                   SET EstadoAlum = 'En Revisión',
+                       FechaCitaRevision = %s,
+                       WhatsAppNotificado = 0,
+                       FechaNotificacionWhatsApp = NULL
                    WHERE CedAlum = %s AND EstadoAlum = 'Pendiente'""",
                 (cita, cedula)
             )
@@ -282,6 +285,42 @@ def aprobar_revision(cedula):
 @app.route('/revision/denegar/<cedula>', methods=['POST'])
 def denegar_revision(cedula):
     return _actualizar_estado_revision(cedula, 'Denegado', 'denegado', 'warning')
+
+@app.route('/revision/notificacion-whatsapp/<cedula>', methods=['POST'])
+def marcar_notificado_whatsapp(cedula):
+    if session.get('rol') != 'administrador':
+        return redirect(url_for('login'))
+
+    fecha_notificacion = datetime.now()
+    conn = get_db()
+    try:
+        cursor = conn.cursor()
+        try:
+            cursor.execute(
+                """UPDATE alumno
+                   SET WhatsAppNotificado = 1, FechaNotificacionWhatsApp = %s
+                   WHERE CedAlum = %s
+                     AND EstadoAlum = 'En Revisión'
+                     AND FechaCitaRevision IS NOT NULL
+                     AND AceptaWhatsApp = 1""",
+                (fecha_notificacion, cedula)
+            )
+            actualizado = cursor.rowcount
+            conn.commit()
+        finally:
+            cursor.close()
+    finally:
+        conn.close()
+
+    if actualizado:
+        flash(
+            f'Notificación de WhatsApp marcada para {cedula} el '
+            f'{fecha_notificacion.strftime("%d/%m/%Y a las %H:%M")}.',
+            'success'
+        )
+    else:
+        flash('No se pudo confirmar: el expediente debe estar en revisión, tener cita y autorización de WhatsApp.', 'warning')
+    return redirect(url_for('en_revision'))
 
 @app.route('/en_revision')
 def en_revision():

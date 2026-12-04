@@ -1,0 +1,3 @@
+ALTER TABLE alumno
+ADD COLUMN WhatsAppNotificado TINYINT(1) NOT NULL DEFAULT 0,
+ADD COLUMN FechaNotificacionWhatsApp DATETIME NULL;
