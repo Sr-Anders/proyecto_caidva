@@ -1,0 +1,228 @@
+import unittest
+from datetime import datetime
+from io import BytesIO
+import os
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from urllib.parse import parse_qs, urlparse
+from unittest.mock import patch
+
+import app as app_module
+import telegram_bot as telegram_bot_module
+from telegram_bot import TelegramBot
+from workflows import (
+    create_whatsapp_url,
+    mark_whatsapp_notified,
+    schedule_review,
+    update_review_status,
+)
+
+
+class FakeCursor:
+    def __init__(self, rowcount=1):
+        self.rowcount = rowcount
+        self.query = None
+        self.params = None
+        self.closed = False
+        self.executions = []
+
+    def execute(self, query, params=()):
+        self.query = query
+        self.params = params
+        self.executions.append((query, params))
+
+    def close(self):
+        self.closed = True
+
+
+class FakeConnection:
+    def __init__(self, rowcount=1):
+        self.fake_cursor = FakeCursor(rowcount)
+        self.committed = False
+        self.closed = False
+
+    def cursor(self, dictionary=False):
+        return self.fake_cursor
+
+    def commit(self):
+        self.committed = True
+
+    def close(self):
+        self.closed = True
+
+
+class FakeHTTPResponse:
+    def __enter__(self):
+        return self
+
+    def __exit__(self, exc_type, exc_value, traceback):
+        return False
+
+    def read(self):
+        return b'{"ok":true,"result":{"message_id":7}}'
+
+
+class TelegramWorkflowTests(unittest.TestCase):
+    def test_registration_queues_private_telegram_notifications_in_same_transaction(self):
+        connection = FakeConnection()
+        connection.fake_cursor.lastrowid = 0
+        previous_upload_folder = app_module.app.config['UPLOAD_FOLDER']
+        previous_get_db = app_module.get_db
+        app_module.get_db = lambda: connection
+        try:
+            with TemporaryDirectory() as upload_folder:
+                app_module.app.config['UPLOAD_FOLDER'] = upload_folder
+                client = app_module.app.test_client()
+                with patch.dict(os.environ, {
+                    'TELEGRAM_BOT_TOKEN': 'test-token',
+                    'TELEGRAM_ADMIN_IDS': '123,456',
+                }):
+                    response = client.post(
+                        '/registro',
+                        data={
+                            'nombres_alum': 'Ana',
+                            'apellidos_alum': 'Pérez',
+                            'ced_alum': 'V-123',
+                            'fec_nac': '2012-01-01',
+                            'linea_atencion': 'Atención Integral',
+                            'tel_alum': '0414-1234567',
+                            'informe_medico': (BytesIO(b'test report'), 'informe.pdf'),
+                        },
+                        content_type='multipart/form-data',
+                    )
+
+            self.assertEqual(response.status_code, 200)
+            queued = [
+                params
+                for query, params in connection.fake_cursor.executions
+                if 'INSERT INTO telegram_preinscripciones' in query
+            ]
+            self.assertEqual(set(queued), {('V-123', 123), ('V-123', 456)})
+            self.assertTrue(connection.committed)
+        finally:
+            app_module.app.config['UPLOAD_FOLDER'] = previous_upload_folder
+            app_module.get_db = previous_get_db
+
+    def test_scheduling_uses_shared_pending_to_review_transition(self):
+        connection = FakeConnection()
+        appointment = datetime(2026, 12, 15, 10, 30)
+
+        updated = schedule_review(lambda: connection, '123', appointment)
+
+        self.assertTrue(updated)
+        self.assertIn("EstadoAlum = 'En Revisión'", connection.fake_cursor.query)
+        self.assertIn("EstadoAlum = 'Pendiente'", connection.fake_cursor.query)
+        self.assertEqual(connection.fake_cursor.params, (appointment, '123'))
+        self.assertTrue(connection.committed)
+        self.assertTrue(connection.closed)
+
+    def test_review_status_only_allows_approved_or_denied(self):
+        connection = FakeConnection()
+        with self.assertRaises(ValueError):
+            update_review_status(lambda: connection, '123', 'Pendiente')
+        self.assertIsNone(connection.fake_cursor.query)
+
+        self.assertTrue(update_review_status(lambda: connection, '123', 'Aprobado'))
+        self.assertEqual(connection.fake_cursor.params, ('Aprobado', '123'))
+
+    def test_whatsapp_confirmation_requires_existing_review_consent(self):
+        connection = FakeConnection(rowcount=0)
+
+        updated = mark_whatsapp_notified(
+            lambda: connection,
+            '123',
+            datetime(2026, 12, 10, 9, 0)
+        )
+
+        self.assertFalse(updated)
+        self.assertIn('AceptaWhatsApp = 1', connection.fake_cursor.query)
+        self.assertIn('WhatsAppNotificado = 0', connection.fake_cursor.query)
+        self.assertTrue(connection.committed)
+
+    def test_whatsapp_link_formats_venezuela_number_and_appointment(self):
+        appointment = datetime(2026, 12, 15, 10, 30)
+        url = create_whatsapp_url({
+            'AceptaWhatsApp': 1,
+            'FechaCitaRevision': appointment,
+            'NomAlum': 'Ana',
+            'ApeAlum': 'Pérez',
+            'NumTelAlum': '0414-1234567',
+        })
+
+        parsed = urlparse(url)
+        self.assertEqual(parsed.path, '/584141234567')
+        message = parse_qs(parsed.query)['text'][0]
+        self.assertIn('Ana Pérez', message)
+        self.assertIn('15/12/2026 a las 10:30', message)
+
+    def test_bot_keyboard_changes_when_appointment_is_scheduled(self):
+        bot = TelegramBot('test-token', [123], db_factory=lambda: None)
+        pending = bot._notification_keyboard({
+            'CedAlum': '123',
+            'EstadoAlum': 'Pendiente',
+        })
+        self.assertEqual(
+            pending['inline_keyboard'][0][0]['callback_data'],
+            'agenda:123'
+        )
+
+        review = bot._notification_keyboard({
+            'CedAlum': '123',
+            'EstadoAlum': 'En Revisión',
+            'AceptaWhatsApp': 0,
+            'FechaCitaRevision': datetime(2026, 12, 15, 10, 30),
+        })
+        callbacks = [
+            button.get('callback_data')
+            for row in review['inline_keyboard']
+            for button in row
+        ]
+        self.assertIn('aceptar:123', callbacks)
+        self.assertIn('denegar:123', callbacks)
+        self.assertFalse(any('aviso:' in (data or '') for data in callbacks))
+
+    def test_review_keyboard_has_manual_whatsapp_confirmation(self):
+        bot = TelegramBot('test-token', [123], db_factory=lambda: None)
+        markup = bot._notification_keyboard({
+            'CedAlum': '123',
+            'EstadoAlum': 'En Revisión',
+            'AceptaWhatsApp': 1,
+            'FechaCitaRevision': datetime(2026, 12, 15, 10, 30),
+            'WhatsAppNotificado': 0,
+            'NumTelAlum': '0414-1234567',
+            'NomAlum': 'Ana',
+            'ApeAlum': 'Pérez',
+        })
+        buttons = [
+            button
+            for row in markup['inline_keyboard']
+            for button in row
+        ]
+        self.assertTrue(any(button.get('url', '').startswith('https://wa.me/') for button in buttons))
+        self.assertTrue(any(button.get('callback_data') == 'aviso:123' for button in buttons))
+
+    def test_bot_uploads_document_as_multipart_to_telegram(self):
+        bot = TelegramBot('test-token', [123], db_factory=lambda: None)
+        with TemporaryDirectory() as temp_dir:
+            report_path = Path(temp_dir) / 'report.pdf'
+            report_path.write_bytes(b'test report')
+            with patch.object(telegram_bot_module, 'urlopen', return_value=FakeHTTPResponse()) as open_url:
+                result = bot.api(
+                    'sendDocument',
+                    {
+                        'chat_id': 123,
+                        'caption': 'Nueva preinscripción',
+                        'reply_markup': {'inline_keyboard': []},
+                    },
+                    document_path=report_path,
+                )
+
+        request = open_url.call_args.args[0]
+        self.assertEqual(result['message_id'], 7)
+        self.assertIn('multipart/form-data', request.get_header('Content-type'))
+        self.assertIn(b'test report', request.data)
+        self.assertIn(b'"inline_keyboard": []', request.data)
+
+
+if __name__ == '__main__':
+    unittest.main()

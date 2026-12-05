@@ -1,0 +1,26 @@
+# Configuración local del bot de Telegram
+
+1. Copia `.env.example` a `.env` y completa `TELEGRAM_BOT_TOKEN`. En PowerShell:
+
+   ```powershell
+   Copy-Item .env.example .env
+   notepad .env
+   ```
+
+   No subas `.env` al repositorio ni compartas el token.
+2. Deja `TELEGRAM_ADMIN_IDS` vacío inicialmente y aplica una sola vez `migrations/004_add_telegram_notifications.sql` a la base de datos de CAIDVA. En una base nueva de la nube, aplica todas las migraciones `001` a `004` en orden.
+3. Ejecuta Flask y, en otra terminal, inicia el bot:
+
+   ```powershell
+   .\caidva_env\Scripts\python.exe telegram_bot.py
+   ```
+
+4. Abre el bot en Telegram y envíale `/start`. El bot responderá con tu identificador de usuario.
+5. Detén el proceso, coloca ese número en `TELEGRAM_ADMIN_IDS` en `.env` y vuelve a iniciar el bot. Para más de un encargado, separa los identificadores por comas. Usa chats privados, no grupos.
+6. Mantén Flask, MySQL y el proceso del bot activos. El bot consulta Telegram mediante *long polling* y usa la misma base de datos que la aplicación.
+
+Las preinscripciones nuevas se encolan en la misma transacción que guarda el expediente. El bot reintenta los envíos fallidos hasta cinco veces. Los expedientes con estado «Pendiente» muestran «Agendar cita»; después de guardar una fecha y hora futuras, el bot ofrece las acciones de revisión. Si se ejecuta una acción desde Flask, el bot sincroniza sus botones con el estado de la base de datos.
+
+La conversación para agendar cita espera el formato `AAAA-MM-DD HH:MM` usando la hora local del equipo que ejecuta la aplicación. Las acciones del bot solo se aceptan desde los identificadores incluidos en `TELEGRAM_ADMIN_IDS` y desde chats privados.
+
+El bot adjunta el informe almacenado para la preinscripción. Verifica las autorizaciones y el manejo de esos documentos sensibles antes de usar datos reales.

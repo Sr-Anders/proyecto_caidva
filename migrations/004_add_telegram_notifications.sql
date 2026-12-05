@@ -1,0 +1,24 @@
+CREATE TABLE telegram_preinscripciones (
+  CedAlum VARCHAR(20) NOT NULL,
+  ChatId BIGINT NOT NULL,
+  EstadoEnvio VARCHAR(16) NOT NULL DEFAULT 'Pendiente',
+  Intentos INT UNSIGNED NOT NULL DEFAULT 0,
+  ProximoIntento DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  MessageId BIGINT NULL,
+  EsDocumento TINYINT(1) NOT NULL DEFAULT 0,
+  EstadoMostrado VARCHAR(20) NULL,
+  WhatsAppNotificadoMostrado TINYINT(1) NULL,
+  FechaNotificacionMostrada DATETIME NULL,
+  UltimoError VARCHAR(1000) NULL,
+  CreadoEn DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  ActualizadoEn DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (CedAlum, ChatId),
+  KEY idx_telegram_pendientes (EstadoEnvio, ProximoIntento)
+);
+
+CREATE TABLE telegram_citas_pendientes (
+  TelegramUserId BIGINT NOT NULL PRIMARY KEY,
+  ChatId BIGINT NOT NULL,
+  CedAlum VARCHAR(20) NOT NULL,
+  CreadoEn DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+);

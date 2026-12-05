@@ -3,11 +3,11 @@ from datetime import datetime
 import mysql.connector
 import os
 import io
-import re
-from urllib.parse import urlencode
 from werkzeug.utils import secure_filename
 from reportlab.pdfgen import canvas
 from reportlab.lib.pagesizes import letter
+from telegram_settings import get_admin_ids, get_bot_token
+from workflows import create_whatsapp_url, mark_whatsapp_notified, schedule_review, update_review_status
 
 app = Flask(__name__)
 app.secret_key = 'your_secret_key' 
@@ -26,29 +26,20 @@ db_config = {
 def get_db():
     return mysql.connector.connect(**db_config)
 
-def _crear_enlace_whatsapp(alumno):
-    if not alumno.get('AceptaWhatsApp') or not alumno.get('FechaCitaRevision'):
-        return None
+def _telegram_recipient_ids():
+    if not get_bot_token():
+        app.logger.warning('Telegram notifications are disabled: TELEGRAM_BOT_TOKEN is not configured.')
+        return ()
 
-    digitos = re.sub(r'\D', '', str(alumno.get('NumTelAlum') or ''))
-    if digitos.startswith('00'):
-        digitos = digitos[2:]
-    if len(digitos) == 11 and digitos.startswith('0'):
-        digitos = '58' + digitos[1:]
-    elif len(digitos) == 10:
-        digitos = '58' + digitos
+    try:
+        admin_ids = get_admin_ids()
+    except ValueError:
+        app.logger.exception('Telegram notifications are disabled due to invalid TELEGRAM_ADMIN_IDS.')
+        return ()
 
-    if not 8 <= len(digitos) <= 15:
-        return None
-
-    nombre = ' '.join(filter(None, (alumno.get('NomAlum'), alumno.get('ApeAlum'))))
-    fecha = alumno['FechaCitaRevision'].strftime('%d/%m/%Y a las %H:%M')
-    mensaje = (
-        f'Hola {nombre}. Le contactamos de CAIDVA Anzoátegui para informarle '
-        f'que su cita de revisión está programada para el {fecha}. '
-        'Si necesita confirmar o cambiar la cita, comuníquese con el centro.'
-    )
-    return f"https://wa.me/{digitos}?{urlencode({'text': mensaje})}"
+    if not admin_ids:
+        app.logger.warning('Telegram notifications are disabled: TELEGRAM_ADMIN_IDS is not configured.')
+    return admin_ids
 
 @app.route('/')
 def index():
@@ -89,6 +80,7 @@ def registro():
         linea_atencion = request.form['linea_atencion']
         tel_alum = request.form['tel_alum']
         acepta_whatsapp = request.form.get('acepta_whatsapp') == 'on'
+        telegram_chat_ids = _telegram_recipient_ids()
 
         
         # Manejo del archivo del informe médico
@@ -129,6 +121,12 @@ def registro():
                 INSERT INTO alumno (NomAlum, ApeAlum, CedAlum, CodInsEdu, FecNacAlum, GradoConAlum, InfMedAlum, NumTelAlum, AceptaWhatsApp)
                 VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)
             """, (nombres_alum, apellidos_alum, ced_alum, cod_ins_edu, fec_nac, grado_con_alum, inf_med_path, tel_alum, acepta_whatsapp))
+            for chat_id in telegram_chat_ids:
+                cursor.execute(
+                    """INSERT INTO telegram_preinscripciones (CedAlum, ChatId)
+                       VALUES (%s, %s)""",
+                    (ced_alum, chat_id)
+                )
             conn.commit()
             flash('¡Registro completado con éxito! Ahora puede iniciar sesión con su correo y contraseña.', 'success')
         except Exception as e:
@@ -227,25 +225,7 @@ def en_revision_preinscripcion(cedula):
         flash('La cita debe programarse para una fecha y hora futuras.', 'warning')
         return redirect(url_for('pre_registros'))
 
-    conn = get_db()
-    try:
-        cursor = conn.cursor()
-        try:
-            cursor.execute(
-                """UPDATE alumno
-                   SET EstadoAlum = 'En Revisión',
-                       FechaCitaRevision = %s,
-                       WhatsAppNotificado = 0,
-                       FechaNotificacionWhatsApp = NULL
-                   WHERE CedAlum = %s AND EstadoAlum = 'Pendiente'""",
-                (cita, cedula)
-            )
-            actualizado = cursor.rowcount
-            conn.commit()
-        finally:
-            cursor.close()
-    finally:
-        conn.close()
+    actualizado = schedule_review(get_db, cedula, cita)
 
     if actualizado:
         flash(f'Cita agendada para el {cita.strftime("%d/%m/%Y a las %H:%M")}.', 'success')
@@ -257,20 +237,7 @@ def _actualizar_estado_revision(cedula, estado, mensaje, categoria):
     if session.get('rol') != 'administrador':
         return redirect(url_for('login'))
 
-    conn = get_db()
-    try:
-        cursor = conn.cursor()
-        try:
-            cursor.execute(
-                "UPDATE alumno SET EstadoAlum = %s WHERE CedAlum = %s AND EstadoAlum = %s",
-                (estado, cedula, 'En Revisión')
-            )
-            actualizado = cursor.rowcount
-            conn.commit()
-        finally:
-            cursor.close()
-    finally:
-        conn.close()
+    actualizado = update_review_status(get_db, cedula, estado)
 
     if actualizado:
         flash(f'Expediente {cedula} {mensaje}.', categoria)
@@ -292,25 +259,7 @@ def marcar_notificado_whatsapp(cedula):
         return redirect(url_for('login'))
 
     fecha_notificacion = datetime.now()
-    conn = get_db()
-    try:
-        cursor = conn.cursor()
-        try:
-            cursor.execute(
-                """UPDATE alumno
-                   SET WhatsAppNotificado = 1, FechaNotificacionWhatsApp = %s
-                   WHERE CedAlum = %s
-                     AND EstadoAlum = 'En Revisión'
-                     AND FechaCitaRevision IS NOT NULL
-                     AND AceptaWhatsApp = 1""",
-                (fecha_notificacion, cedula)
-            )
-            actualizado = cursor.rowcount
-            conn.commit()
-        finally:
-            cursor.close()
-    finally:
-        conn.close()
+    actualizado = mark_whatsapp_notified(get_db, cedula, fecha_notificacion)
 
     if actualizado:
         flash(
@@ -351,7 +300,7 @@ def en_revision():
         cursor.close()
         conn.close()
         for alumno in alumnos_en_revision:
-            alumno['WhatsAppUrl'] = _crear_enlace_whatsapp(alumno)
+            alumno['WhatsAppUrl'] = create_whatsapp_url(alumno)
 
         return render_template('en_revision.html', alumnos=alumnos_en_revision, total_revision=total_revision, total_pendientes=total_pendientes, total_matriculados=total_matriculados, total_denegados=total_denegados)
     return redirect(url_for('login'))
