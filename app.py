@@ -128,7 +128,7 @@ def registro():
                     (ced_alum, chat_id)
                 )
             conn.commit()
-            flash('¡Registro completado con éxito! Ahora puede iniciar sesión con su correo y contraseña.', 'success')
+            flash('Nueva preinscripcion pendiente.', 'success')
         except Exception as e:
             conn.rollback()
             print(f"ERROR CRÍTICO EN BD: {str(e)}")
