@@ -3,6 +3,7 @@ from datetime import datetime
 import mysql.connector
 import os
 import io
+import uuid
 from werkzeug.utils import secure_filename
 from reportlab.pdfgen import canvas
 from reportlab.lib.pagesizes import letter
@@ -12,9 +13,34 @@ from workflows import create_whatsapp_url, mark_whatsapp_notified, schedule_revi
 app = Flask(__name__)
 app.secret_key = 'your_secret_key' 
 
-UPLOAD_FOLDER = 'static/uploads'
+PROJECT_ROOT = os.path.dirname(os.path.abspath(__file__))
+UPLOAD_FOLDER = os.path.join(app.instance_path, 'uploads')
 app.config['UPLOAD_FOLDER'] = UPLOAD_FOLDER
 os.makedirs(UPLOAD_FOLDER, exist_ok=True)
+
+DOCUMENT_FIELDS = {
+    'foto_alumno': 'Foto reciente del alumno',
+    'cedula_alumno': 'Copia de la Cédula de Identidad del alumno',
+    'partida_nacimiento': 'Partida de Nacimiento',
+    'informe_oftalmologico': 'Copia del informe Oftalmológico',
+    'carnet_discapacidad': 'Copia del Carnet de Discapacidad',
+    'foto_representante': 'Foto reciente del representante',
+    'cedula_representante': 'Copia de la Cédula de Identidad del representante',
+    'autorizacion_consejo': 'Autorización del Consejo de Protección',
+}
+DOCUMENT_FIELD_ORDER = (
+    'foto_alumno',
+    'cedula_alumno',
+    'partida_nacimiento',
+    'informe_oftalmologico',
+    'carnet_discapacidad',
+    'foto_representante',
+    'cedula_representante',
+    'autorizacion_consejo',
+)
+PHOTO_FIELDS = {'foto_alumno', 'foto_representante'}
+ALLOWED_DOCUMENT_EXTENSIONS = {'.pdf', '.jpg', '.jpeg', '.png'}
+MAX_DOCUMENT_SIZE = 5 * 1024 * 1024
 
 db_config = {
     'host': 'localhost',
@@ -73,54 +99,101 @@ def login():
 @app.route('/registro', methods=['GET', 'POST'])
 def registro():
     if request.method == 'POST':
+        es_nna = request.form.get('es_nna')
+        familiar_directo = request.form.get('familiar_directo')
+        if es_nna not in {'si', 'no'}:
+            flash('Indique si el estudiante es Niño, Niña o Adolescente.', 'warning')
+            return render_template('registro.html')
+        if es_nna == 'si' and familiar_directo not in {'si', 'no'}:
+            flash('Indique si quien registra es familiar con filiación directa.', 'warning')
+            return render_template('registro.html')
+
+        required_documents = {
+            'foto_alumno',
+            'cedula_alumno',
+            'partida_nacimiento',
+            'informe_oftalmologico',
+        }
+        if es_nna == 'si':
+            required_documents.update({'foto_representante', 'cedula_representante'})
+            if familiar_directo == 'no':
+                required_documents.add('autorizacion_consejo')
+
+        optional_documents = {'carnet_discapacidad'}
+        if es_nna == 'si' and familiar_directo == 'no':
+            optional_documents.add('autorizacion_consejo')
+        selected_documents = [
+            field for field in DOCUMENT_FIELD_ORDER
+            if field in required_documents or field in optional_documents
+        ]
+
+        uploaded_documents = {}
+        for field in selected_documents:
+            uploaded_file = request.files.get(field)
+            has_file = uploaded_file and uploaded_file.filename
+            if field in required_documents and not has_file:
+                flash(f'Adjunte el documento requerido: {DOCUMENT_FIELDS[field]}.', 'warning')
+                return render_template('registro.html')
+            if has_file:
+                extension = os.path.splitext(secure_filename(uploaded_file.filename))[1].lower()
+                if extension not in ALLOWED_DOCUMENT_EXTENSIONS:
+                    flash('Los documentos deben estar en formato PDF, JPG o PNG.', 'warning')
+                    return render_template('registro.html')
+                if field in PHOTO_FIELDS and extension not in {'.jpg', '.jpeg', '.png'}:
+                    flash('Las fotos deben estar en formato JPG o PNG.', 'warning')
+                    return render_template('registro.html')
+                file_size = uploaded_file.stream.seek(0, os.SEEK_END)
+                uploaded_file.stream.seek(0)
+                if file_size > MAX_DOCUMENT_SIZE:
+                    flash('Cada documento debe pesar como máximo 5 MB.', 'warning')
+                    return render_template('registro.html')
+                uploaded_documents[field] = uploaded_file
+
         nombres_alum = request.form['nombres_alum']
         apellidos_alum = request.form['apellidos_alum']
         ced_alum = request.form['ced_alum']
         fec_nac = request.form['fec_nac']
-        linea_atencion = request.form['linea_atencion']
         tel_alum = request.form['tel_alum']
         acepta_whatsapp = request.form.get('acepta_whatsapp') == 'on'
         telegram_chat_ids = _telegram_recipient_ids()
 
-        
-        # Manejo del archivo del informe médico
-        file = request.files.get('informe_medico')
-        inf_med_path = ""
-        
-        if file and file.filename != '':
-            filename = secure_filename(file.filename)
-            file_path = os.path.join(app.config['UPLOAD_FOLDER'], filename)
-            file.save(file_path)
-            inf_med_path = file_path
-        
-        conn = get_db()
-        cursor = conn.cursor()
+        conn = None
+        cursor = None
+        saved_paths = {}
+        stored_paths = {}
         try:
+            for field, uploaded_file in uploaded_documents.items():
+                safe_name = secure_filename(uploaded_file.filename)
+                extension = os.path.splitext(safe_name)[1].lower()
+                stem = os.path.splitext(safe_name)[0][:80]
+                filename = f'{uuid.uuid4().hex}_{stem}{extension}'
+                file_path = os.path.join(app.config['UPLOAD_FOLDER'], filename)
+                uploaded_file.save(file_path)
+                saved_paths[field] = file_path
+                stored_paths[field] = os.path.relpath(file_path, PROJECT_ROOT)
+
+            inf_med_path = stored_paths.get('informe_oftalmologico', '')
+            conn = get_db()
+            cursor = conn.cursor()
+
             # 1. Crear el usuario para poder iniciar sesión posteriormente
            
 
             
-            grado_con_alum = linea_atencion
+            grado_con_alum = 'No especificada'
             cod_ins_edu = None
 
-            # 2. Si seleccionó Integración Escolar, guardamos los datos del instituto
-            if linea_atencion == "Integración Escolar":
-                nom_ins = request.form['nom_ins']
-                rif_ins = request.form['rif_ins']
-                grado_escolar = request.form['grado_escolar']
-                grado_con_alum = f"Integración: {grado_escolar}"
-
-                cursor.execute("""
-                    INSERT INTO instituto (NomInsEdu, RifInsEdu, NumTellInsEdu) 
-                    VALUES (%s, %s, %s)
-                """, (nom_ins, rif_ins, tel_alum))
-                cod_ins_edu = cursor.lastrowid
-
-            # 3. Guardar los datos del estudiante
+            # 2. Guardar los datos del estudiante
             cursor.execute("""
-                INSERT INTO alumno (NomAlum, ApeAlum, CedAlum, CodInsEdu, FecNacAlum, GradoConAlum, InfMedAlum, NumTelAlum, AceptaWhatsApp)
-                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)
-            """, (nombres_alum, apellidos_alum, ced_alum, cod_ins_edu, fec_nac, grado_con_alum, inf_med_path, tel_alum, acepta_whatsapp))
+                INSERT INTO alumno (NomAlum, ApeAlum, CedAlum, EsNNA, CodInsEdu, FecNacAlum, GradoConAlum, InfMedAlum, NumTelAlum, AceptaWhatsApp)
+                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+            """, (nombres_alum, apellidos_alum, ced_alum, es_nna == 'si', cod_ins_edu, fec_nac, grado_con_alum, inf_med_path, tel_alum, acepta_whatsapp))
+            for field, file_path in stored_paths.items():
+                cursor.execute(
+                    """INSERT INTO alumno_documentos (CedAlum, TipoDocumento, RutaDocumento)
+                       VALUES (%s, %s, %s)""",
+                    (ced_alum, field, file_path)
+                )
             for chat_id in telegram_chat_ids:
                 cursor.execute(
                     """INSERT INTO telegram_preinscripciones (CedAlum, ChatId)
@@ -130,12 +203,18 @@ def registro():
             conn.commit()
             flash('Nueva preinscripcion pendiente.', 'success')
         except Exception as e:
-            conn.rollback()
-            print(f"ERROR CRÍTICO EN BD: {str(e)}")
+            if conn:
+                conn.rollback()
+            for file_path in saved_paths.values():
+                if os.path.exists(file_path):
+                    os.remove(file_path)
+            app.logger.exception('Error crítico al registrar la preinscripción.')
             flash(f'Error en el registro: {e}', 'danger')
         finally:
-            cursor.close()
-            conn.close()
+            if cursor:
+                cursor.close()
+            if conn:
+                conn.close()
             
     return render_template('registro.html')
 

@@ -1,4 +1,22 @@
-<!DOCTYPE html><html lang="es" class="h-full bg-slate-50"><head>
+<!DOCTYPE html>
+{% macro documento_input(field, label, required=False, image_only=False) %}
+<div>
+  <label for="{{ field }}" class="block text-sm font-semibold text-slate-700 mb-1.5">
+    {{ label }}{% if required %} <span class="text-rose-500" data-required-mark>*</span>{% else %} <span class="text-xs font-normal text-slate-500">(opcional)</span>{% endif %}
+  </label>
+  <label for="{{ field }}" class="flex items-center gap-3 p-3.5 border border-dashed border-slate-300 hover:border-blue-500 rounded-xl bg-slate-50/70 hover:bg-blue-50/30 transition-colors cursor-pointer">
+    <span class="w-10 h-10 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center shrink-0">
+      <span class="material-symbols-outlined text-[21px]">upload_file</span>
+    </span>
+    <span class="min-w-0 flex-1">
+      <span class="block text-sm font-medium text-slate-700">Seleccionar archivo</span>
+      <span class="block text-xs text-slate-500 truncate" data-file-name="{{ field }}">PDF, JPG o PNG · Máx. 5 MB</span>
+    </span>
+    <input type="file" class="sr-only" id="{{ field }}" name="{{ field }}" accept="{% if image_only %}.jpg,.jpeg,.png,image/jpeg,image/png{% else %}.pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png{% endif %}" {% if required %}required{% endif %} onchange="actualizarNombreArchivo(this)">
+  </label>
+</div>
+{% endmacro %}
+<html lang="es" class="h-full bg-slate-50"><head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Módulo de Preinscripcion en Linea - CAIDVA</title>
@@ -71,6 +89,18 @@
         Complete los datos requeridos para formalizar el registro escolar y crear su cuenta en la plataforma del CAIDVA.
       </p>
     </div>
+
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+        <div class="mb-5 space-y-2" role="status" aria-live="polite">
+          {% for category, message in messages %}
+            <div class="rounded-xl border px-4 py-3 text-sm font-medium {% if category == 'success' %}border-emerald-200 bg-emerald-50 text-emerald-800{% else %}border-amber-200 bg-amber-50 text-amber-800{% endif %}">
+              {{ message }}
+            </div>
+          {% endfor %}
+        </div>
+      {% endif %}
+    {% endwith %}
 
     <!-- The Exact Form Preserving Backend Logic & Attributes -->
     <form method="POST" enctype="multipart/form-data" class="space-y-6" id="inscripcionForm">
@@ -171,96 +201,64 @@
 </div></div>
       </section>
 
-      <!-- Bloque 3: Modalidad Educativa y Línea de Atención -->
+      <!-- Bloque 3: Documentación Requerida -->
       <section class="bg-white rounded-2xl border border-slate-200/90 shadow-sm p-5 sm:p-7">
-        <div class="flex flex-col items-center text-center space-y-2 mb-5 pb-3 border-b border-slate-100"><div class="w-9 h-9 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center"><span class="material-symbols-outlined text-[20px]">school</span></div><div><h3 class="text-base font-semibold text-slate-900">Modalidad de Atención</h3><p class="text-xs text-slate-500">Definición del tipo de integración pedagógica requerida</p></div></div>
+        <div class="flex flex-col items-center text-center space-y-2 mb-5 pb-3 border-b border-slate-100"><div class="w-9 h-9 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center"><span class="material-symbols-outlined text-[20px]">folder_open</span></div><div><h3 class="text-base font-semibold text-slate-900">Documentación Requerida</h3><p class="text-xs text-slate-500">Los recaudos cambian según la edad del estudiante</p></div></div>
 
-        <div>
-          <!-- Selector de Línea de Atención -->
-          <label for="linea_atencion" class="block text-sm font-semibold text-slate-700 mb-1.5">
-            Línea de Atención <span class="text-rose-500">*</span>
-          </label>
-          <div class="relative">
-            <span class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
-              <span class="material-symbols-outlined text-[19px]">hub</span>
-            </span>
-            <select class="w-full pl-10 pr-10 py-2.5 bg-slate-50/70 border border-slate-300 rounded-xl text-slate-900 text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-600/30 focus:border-blue-600 transition-all appearance-none cursor-pointer" id="linea_atencion" name="linea_atencion" onchange="toggleInstituto()" required="">
-              <option value="" selected="" disabled="">Seleccione la modalidad de atención...</option>
-              <option value="Atención Directa">Atención Directa (Sede CAIDVA)</option>
-              <option value="Integración Escolar">Integración Escolar</option>
-            </select>
-            <span class="absolute inset-y-0 right-0 pr-3.5 flex items-center pointer-events-none text-slate-400">
-              <span class="material-symbols-outlined text-[20px]">expand_more</span>
-            </span>
+        <fieldset class="mb-6">
+          <legend class="block text-sm font-semibold text-slate-700 mb-2">¿El estudiante es Niño, Niña o Adolescente (menor de 18 años)? <span class="text-rose-500">*</span></legend>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <label class="flex items-start gap-3 p-4 border border-slate-200 rounded-xl hover:border-blue-400 hover:bg-blue-50/40 cursor-pointer transition-colors">
+              <input class="mt-1 text-blue-600 focus:ring-blue-600" type="radio" name="es_nna" value="si" required onchange="actualizarRecaudos()">
+              <span><span class="block text-sm font-semibold text-slate-800">Sí, es NNA</span><span class="block text-xs text-slate-500 mt-0.5">Se solicitarán también los documentos del representante.</span></span>
+            </label>
+            <label class="flex items-start gap-3 p-4 border border-slate-200 rounded-xl hover:border-blue-400 hover:bg-blue-50/40 cursor-pointer transition-colors">
+              <input class="mt-1 text-blue-600 focus:ring-blue-600" type="radio" name="es_nna" value="no" required onchange="actualizarRecaudos()">
+              <span><span class="block text-sm font-semibold text-slate-800">No, es mayor de edad</span><span class="block text-xs text-slate-500 mt-0.5">Se solicitarán únicamente los recaudos del estudiante.</span></span>
+            </label>
           </div>
-          <p class="mt-1.5 text-xs text-slate-500">Seleccione si acude directamente a la sede o si se encuentra integrado en una escuela regular.</p>
-        </div>
+        </fieldset>
 
-        <!-- SECCIÓN DINÁMICA: Datos del Instituto (Solo si elige Integración Escolar) -->
-        <div id="seccion_instituto" class="mt-6 p-5 sm:p-6 bg-gradient-to-br from-blue-50/50 to-indigo-50/30 rounded-xl border border-blue-200" style="display: none;">
-          <div class="flex items-center space-x-2.5 mb-4 text-blue-900">
-            <span class="material-symbols-outlined text-blue-600 text-[22px]">apartment</span>
-            <h4 class="text-sm font-bold tracking-tight">Datos del Instituto de Integración</h4>
-          </div>
-
+        <fieldset id="documentos_estudiante" class="hidden disabled:opacity-60" disabled>
+          <legend class="w-full flex items-center gap-2 text-sm font-bold text-slate-800 mb-3 pb-2 border-b border-slate-100">
+            <span class="material-symbols-outlined text-blue-600 text-[20px]">person</span>
+            Documentación del Alumno
+          </legend>
           <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <!-- Nombre del Instituto -->
-            <div>
-              <label for="nom_ins" class="block text-xs font-semibold text-slate-700 mb-1">Nombre del Instituto</label>
-              <input type="text" class="w-full px-3.5 py-2.5 bg-white border border-slate-300 rounded-lg text-slate-900 text-sm focus:outline-none focus:ring-2 focus:ring-blue-600/30 focus:border-blue-600 placeholder:text-slate-400" id="nom_ins" name="nom_ins" placeholder="Ej: U.E. Nacional Boyacá">
-            </div>
+            {{ documento_input('foto_alumno', 'Foto reciente del alumno', True, True) }}
+            {{ documento_input('cedula_alumno', 'Copia de la Cédula de Identidad', True) }}
+            {{ documento_input('partida_nacimiento', 'Partida de Nacimiento', True) }}
+            {{ documento_input('informe_oftalmologico', 'Copia del informe Oftalmológico', True) }}
+            {{ documento_input('carnet_discapacidad', 'Copia del Carnet de Discapacidad') }}
+          </div>
+        </fieldset>
 
-            <!-- Código del Instituto -->
-            <div>
-              <label for="cod_ins_edu" class="block text-xs font-semibold text-slate-700 mb-1">Código del Instituto</label>
-              <input type="text" class="w-full px-3.5 py-2.5 bg-white border border-slate-300 rounded-lg text-slate-900 text-sm focus:outline-none focus:ring-2 focus:ring-blue-600/30 focus:border-blue-600 placeholder:text-slate-400" id="cod_ins_edu" name="cod_ins_edu" placeholder="Ej: COD-12345">
-            </div>
-
-            <!-- RIF del Instituto -->
-            <div>
-              <label for="rif_ins" class="block text-xs font-semibold text-slate-700 mb-1">RIF del Instituto</label>
-              <input type="text" class="w-full px-3.5 py-2.5 bg-white border border-slate-300 rounded-lg text-slate-900 text-sm focus:outline-none focus:ring-2 focus:ring-blue-600/30 focus:border-blue-600 placeholder:text-slate-400" id="rif_ins" name="rif_ins" placeholder="Ej: J-12345678-9">
-            </div>
-
-            <!-- Grado, Año o Semestre -->
-            <div>
-              <label for="grado_escolar" class="block text-xs font-semibold text-slate-700 mb-1">Grado, Año o Semestre</label>
-              <input type="text" class="w-full px-3.5 py-2.5 bg-white border border-slate-300 rounded-lg text-slate-900 text-sm focus:outline-none focus:ring-2 focus:ring-blue-600/30 focus:border-blue-600 placeholder:text-slate-400" id="grado_escolar" name="grado_escolar" placeholder="Ej: 3er Grado / 2do Año / 1er Semestre">
+        <fieldset id="documentos_representante" class="hidden mt-6 pt-5 border-t border-slate-100" disabled>
+          <legend class="w-full flex items-center gap-2 text-sm font-bold text-slate-800 mb-3">
+            <span class="material-symbols-outlined text-blue-600 text-[20px]">supervisor_account</span>
+            Documentación del Representante
+          </legend>
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-5">
+            {{ documento_input('foto_representante', 'Foto reciente del representante', True, True) }}
+            {{ documento_input('cedula_representante', 'Copia de la Cédula de Identidad del representante', True) }}
+          </div>
+          <div class="p-4 rounded-xl bg-blue-50/60 border border-blue-100">
+            <label for="familiar_directo" class="block text-sm font-semibold text-slate-700 mb-2">¿Quien realiza el registro es familiar con filiación directa? <span class="text-rose-500">*</span></label>
+            <select id="familiar_directo" name="familiar_directo" class="w-full px-3.5 py-2.5 bg-white border border-slate-300 rounded-lg text-slate-900 text-sm focus:outline-none focus:ring-2 focus:ring-blue-600/30 focus:border-blue-600" onchange="actualizarRecaudos()">
+              <option value="" selected disabled>Seleccione una opción...</option>
+              <option value="si">Sí</option>
+              <option value="no">No</option>
+            </select>
+            <div id="seccion_autorizacion" class="hidden mt-4">
+              {{ documento_input('autorizacion_consejo', 'Autorización del Consejo de Protección', True) }}
+              <p class="mt-1.5 text-xs text-slate-500">Requerida cuando quien registra no es familiar con filiación directa.</p>
             </div>
           </div>
-        </div>
-      </section>
-
-      <!-- Bloque 4: Carga Documental Médica -->
-      <section class="bg-white rounded-2xl border border-slate-200/90 shadow-sm p-5 sm:p-7">
-        <div class="flex flex-col items-center text-center space-y-2 mb-5 pb-3 border-b border-slate-100"><div class="w-9 h-9 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center"><span class="material-symbols-outlined text-[20px]">medical_services</span></div><div><h3 class="text-base font-semibold text-slate-900">Documentación Médica y Visual</h3><p class="text-xs text-slate-500">Certificación facultativa requerida para la valoración en el centro</p></div></div>
-
-        <div>
-          <label for="informe_medico" class="block text-sm font-semibold text-slate-700 mb-1.5">
-            Informe Médico / Discapacidad Visual (PDF o Imagen) <span class="text-rose-500">*</span>
-          </label>
-          
-          <!-- Dropzone estilo PWA que envuelve el input file real -->
-          <div class="relative mt-2 border-2 border-dashed border-slate-300 hover:border-blue-500 rounded-2xl p-6 text-center transition-colors bg-slate-50/50 hover:bg-blue-50/20 group cursor-pointer" onclick="document.getElementById('informe_medico').click()">
-            <input type="file" class="sr-only" id="informe_medico" name="informe_medico" accept=".pdf,image/*" required="" onchange="actualizarNombreArchivo(this)">
-            <div class="mx-auto w-12 h-12 rounded-full bg-blue-100/70 text-blue-600 flex items-center justify-center mb-3 group-hover:scale-105 transition-transform">
-              <span class="material-symbols-outlined text-[24px]">upload_file</span>
-            </div>
-            <div class="text-sm font-semibold text-slate-700" id="file_label_text">
-              Haga clic aquí para examinar o arrastre el archivo
-            </div>
-            <p class="text-xs text-slate-400 mt-1">Formatos admitidos: PDF, JPG, PNG (Máx 5MB)</p>
-            <div id="file_selected_indicator" class="mt-3 hidden inline-flex items-center px-3 py-1 bg-blue-100 text-blue-800 rounded-full text-xs font-medium">
-              <span class="material-symbols-outlined text-[14px] mr-1">check_circle</span>
-              <span id="selected_file_name" class="">archivo.pdf</span>
-            </div>
-          </div>
-          
-          <p class="mt-2 text-xs text-slate-500 flex items-center gap-1">
-            <span class="material-symbols-outlined text-[14px] text-slate-400">info</span>
-            Adjunte el documento digitalizado que certifique la condición visual del estudiante.
-          </p>
-        </div>
+        </fieldset>
+        <p class="mt-5 text-xs text-slate-500 flex items-start gap-1.5">
+          <span class="material-symbols-outlined text-[15px] text-slate-400">info</span>
+          <span>Formatos admitidos: PDF, JPG y PNG. El Carnet de Discapacidad es opcional.</span>
+        </p>
       </section>
 
       <!-- Botón de Envío y Acciones -->
@@ -291,25 +289,6 @@
 
   <!-- Script Preservado con la lógica original exacta del usuario -->
   <script>
-    function toggleInstituto() {
-        var select = document.getElementById("linea_atencion");
-        var seccion = document.getElementById("seccion_instituto");
-        
-        if (select.value === "Integración Escolar") {
-            seccion.style.display = "block";
-            document.getElementById("nom_ins").required = true;
-            document.getElementById("cod_ins").required = true;
-            document.getElementById("rif_ins").required = true;
-            document.getElementById("grado_escolar").required = true;
-        } else {
-            seccion.style.display = "none";
-            document.getElementById("nom_ins").required = false;
-            document.getElementById("cod_ins").required = false;
-            document.getElementById("rif_ins").required = false;
-            document.getElementById("grado_escolar").required = false;
-        }
-    }
-
     function togglePasswordVisibility() {
       var passInput = document.getElementById("password");
       var icon = document.getElementById("passwordToggleIcon");
@@ -323,16 +302,33 @@
     }
 
     function actualizarNombreArchivo(input) {
-      var indicator = document.getElementById("file_selected_indicator");
-      var nameSpan = document.getElementById("selected_file_name");
-      var labelText = document.getElementById("file_label_text");
-      if (input.files && input.files.length > 0) {
-        nameSpan.textContent = input.files[0].name;
-        indicator.classList.remove("hidden");
-        labelText.textContent = "Archivo seleccionado para subir";
-      } else {
-        indicator.classList.add("hidden");
-        labelText.textContent = "Haga clic aquí para examinar o arrastre el archivo";
+      var nameLabel = document.querySelector('[data-file-name="' + input.id + '"]');
+      if (nameLabel && input.files && input.files.length > 0) {
+        nameLabel.textContent = input.files[0].name;
+        nameLabel.classList.add("text-blue-700", "font-medium");
+      }
+    }
+
+    function actualizarRecaudos() {
+      var seleccion = document.querySelector('input[name="es_nna"]:checked');
+      var esNna = seleccion && seleccion.value === "si";
+      var estudiante = document.getElementById("documentos_estudiante");
+      var representante = document.getElementById("documentos_representante");
+      var selectorFamiliar = document.getElementById("familiar_directo");
+      var autorizacion = document.getElementById("seccion_autorizacion");
+      var campoAutorizacion = document.getElementById("autorizacion_consejo");
+
+      estudiante.disabled = !seleccion;
+      estudiante.classList.toggle("hidden", !seleccion);
+      representante.disabled = !esNna;
+      representante.classList.toggle("hidden", !esNna);
+      selectorFamiliar.required = Boolean(esNna);
+
+      var requiereAutorizacion = esNna && selectorFamiliar.value === "no";
+      autorizacion.classList.toggle("hidden", !requiereAutorizacion);
+      campoAutorizacion.required = Boolean(requiereAutorizacion);
+      if (!requiereAutorizacion) {
+        campoAutorizacion.value = "";
       }
     }
   </script>

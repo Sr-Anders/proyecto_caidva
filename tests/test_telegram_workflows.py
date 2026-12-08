@@ -80,13 +80,16 @@ class TelegramWorkflowTests(unittest.TestCase):
                     response = client.post(
                         '/registro',
                         data={
+                            'es_nna': 'no',
                             'nombres_alum': 'Ana',
                             'apellidos_alum': 'Pérez',
                             'ced_alum': 'V-123',
                             'fec_nac': '2012-01-01',
-                            'linea_atencion': 'Atención Integral',
                             'tel_alum': '0414-1234567',
-                            'informe_medico': (BytesIO(b'test report'), 'informe.pdf'),
+                            'foto_alumno': (BytesIO(b'test photo'), 'foto.jpg'),
+                            'cedula_alumno': (BytesIO(b'test id'), 'cedula.pdf'),
+                            'partida_nacimiento': (BytesIO(b'test birth certificate'), 'partida.pdf'),
+                            'informe_oftalmologico': (BytesIO(b'test report'), 'informe.pdf'),
                         },
                         content_type='multipart/form-data',
                     )
@@ -98,9 +101,68 @@ class TelegramWorkflowTests(unittest.TestCase):
                 if 'INSERT INTO telegram_preinscripciones' in query
             ]
             self.assertEqual(set(queued), {('V-123', 123), ('V-123', 456)})
+            attachments = [
+                params
+                for query, params in connection.fake_cursor.executions
+                if 'INSERT INTO alumno_documentos' in query
+            ]
+            self.assertEqual(len(attachments), 4)
+            student_params = next(
+                params
+                for query, params in connection.fake_cursor.executions
+                if 'INSERT INTO alumno (' in query
+            )
+            self.assertEqual(student_params[3], 0)
+            self.assertEqual(student_params[6], 'No especificada')
             self.assertTrue(connection.committed)
         finally:
             app_module.app.config['UPLOAD_FOLDER'] = previous_upload_folder
+            app_module.get_db = previous_get_db
+
+    def test_registration_requires_protection_authorization_for_non_direct_registrant(self):
+        previous_get_db = app_module.get_db
+        app_module.get_db = lambda: self.fail('Database should not be opened for invalid documents')
+        try:
+            response = app_module.app.test_client().post(
+                '/registro',
+                data={
+                    'es_nna': 'si',
+                    'familiar_directo': 'no',
+                    'nombres_alum': 'Ana',
+                    'apellidos_alum': 'Pérez',
+                    'ced_alum': 'V-123',
+                    'fec_nac': '2012-01-01',
+                    'tel_alum': '0414-1234567',
+                    'foto_alumno': (BytesIO(b'test photo'), 'foto.jpg'),
+                    'cedula_alumno': (BytesIO(b'test id'), 'cedula.pdf'),
+                    'partida_nacimiento': (BytesIO(b'test birth certificate'), 'partida.pdf'),
+                    'informe_oftalmologico': (BytesIO(b'test report'), 'informe.pdf'),
+                    'foto_representante': (BytesIO(b'representative photo'), 'representante.jpg'),
+                    'cedula_representante': (BytesIO(b'representative id'), 'cedula-representante.pdf'),
+                },
+                content_type='multipart/form-data',
+            )
+            self.assertEqual(response.status_code, 200)
+            self.assertIn('Autorización del Consejo de Protección', response.get_data(as_text=True))
+        finally:
+            app_module.get_db = previous_get_db
+
+    def test_registration_rejects_documents_over_the_per_file_limit(self):
+        previous_get_db = app_module.get_db
+        app_module.get_db = lambda: self.fail('Database should not be opened for an oversized document')
+        try:
+            with patch.object(app_module, 'MAX_DOCUMENT_SIZE', 5):
+                response = app_module.app.test_client().post(
+                    '/registro',
+                    data={
+                        'es_nna': 'no',
+                        'foto_alumno': (BytesIO(b'photo too large'), 'foto.jpg'),
+                    },
+                    content_type='multipart/form-data',
+                )
+            self.assertEqual(response.status_code, 200)
+            self.assertIn('Cada documento debe pesar como máximo 5 MB.', response.get_data(as_text=True))
+        finally:
             app_module.get_db = previous_get_db
 
     def test_scheduling_uses_shared_pending_to_review_transition(self):
@@ -151,6 +213,8 @@ class TelegramWorkflowTests(unittest.TestCase):
 
         parsed = urlparse(url)
         self.assertEqual(parsed.path, '/584141234567')
+        self.assertIn('%20', parsed.query)
+        self.assertNotIn('+', parsed.query)
         message = parse_qs(parsed.query)['text'][0]
         self.assertIn('Ana Pérez', message)
         self.assertIn('15/12/2026 a las 10:30', message)
@@ -201,6 +265,23 @@ class TelegramWorkflowTests(unittest.TestCase):
         self.assertTrue(any(button.get('url', '').startswith('https://wa.me/') for button in buttons))
         self.assertTrue(any(button.get('callback_data') == 'aviso:123' for button in buttons))
 
+    def test_bot_summary_omits_unspecified_attention_line(self):
+        bot = TelegramBot('test-token', [123], db_factory=lambda: None)
+        student = {
+            'CedAlum': 'V-123',
+            'NomAlum': 'Ana',
+            'ApeAlum': 'Pérez',
+            'GradoConAlum': 'No especificada',
+            'EsNNA': 0,
+            'EstadoAlum': 'En Revisión',
+        }
+
+        message = bot._card_text(student)
+
+        self.assertNotIn('Línea de atención:', message)
+        student['GradoConAlum'] = 'Atención Directa'
+        self.assertIn('Línea de atención: Atención Directa', bot._card_text(student))
+
     def test_bot_uploads_document_as_multipart_to_telegram(self):
         bot = TelegramBot('test-token', [123], db_factory=lambda: None)
         with TemporaryDirectory() as temp_dir:
@@ -222,6 +303,44 @@ class TelegramWorkflowTests(unittest.TestCase):
         self.assertIn('multipart/form-data', request.get_header('Content-type'))
         self.assertIn(b'test report', request.data)
         self.assertIn(b'"inline_keyboard": []', request.data)
+
+    def test_bot_sends_summary_before_documents_with_actions(self):
+        bot = TelegramBot('test-token', [123], db_factory=lambda: None)
+        student = {
+            'CedAlum': 'V-123',
+            'NomAlum': 'Ana',
+            'ApeAlum': 'Pérez',
+            'FecNacAlum': datetime(2012, 1, 1),
+            'NumTelAlum': '0414-1234567',
+            'GradoConAlum': 'Atención Directa',
+            'EstadoAlum': 'Pendiente',
+            'EsNNA': 1,
+        }
+        with TemporaryDirectory() as temp_dir:
+            photo = Path(temp_dir) / 'photo.jpg'
+            report = Path(temp_dir) / 'report.pdf'
+            photo.write_bytes(b'photo')
+            report.write_bytes(b'report')
+            with patch.object(bot, '_db_fetchall', return_value=[
+                {'TipoDocumento': 'foto_alumno', 'RutaDocumento': str(photo)},
+                {'TipoDocumento': 'informe_oftalmologico', 'RutaDocumento': str(report)},
+            ]), patch.object(bot, '_resolve_document_path', side_effect=[photo, report]), patch.object(bot, 'api', side_effect=[
+                {'message_id': 7},
+                {'message_id': 8},
+                {'message_id': 9},
+            ]) as api:
+                message_id, message_is_document = bot._send_student_notification(123, student)
+
+        self.assertEqual((message_id, message_is_document), (7, False))
+        self.assertEqual(api.call_count, 3)
+        summary_call = api.call_args_list[0]
+        document_calls = api.call_args_list[1:]
+        self.assertEqual(summary_call.args[0], 'sendMessage')
+        self.assertIn('reply_markup', summary_call.args[1])
+        self.assertIn('Estudiante: Ana Pérez', summary_call.args[1]['text'])
+        self.assertEqual([call.args[0] for call in document_calls], ['sendDocument', 'sendDocument'])
+        self.assertEqual(document_calls[0].args[1]['caption'], 'Documento: Foto reciente del alumno')
+        self.assertEqual(document_calls[1].args[1]['caption'], 'Documento: Informe Oftalmológico')
 
 
 if __name__ == '__main__':

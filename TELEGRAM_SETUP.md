@@ -8,7 +8,7 @@
    ```
 
    No subas `.env` al repositorio ni compartas el token.
-2. Deja `TELEGRAM_ADMIN_IDS` vacío inicialmente y aplica una sola vez `migrations/004_add_telegram_notifications.sql` a la base de datos de CAIDVA. En una base nueva de la nube, aplica todas las migraciones `001` a `004` en orden.
+2. Deja `TELEGRAM_ADMIN_IDS` vacío inicialmente y aplica las migraciones pendientes en orden. En una base nueva de la nube, aplica todas las migraciones `001` a `005`.
 3. Ejecuta Flask y, en otra terminal, inicia el bot:
 
    ```powershell
@@ -23,4 +23,4 @@ Las preinscripciones nuevas se encolan en la misma transacción que guarda el ex
 
 La conversación para agendar cita espera el formato `AAAA-MM-DD HH:MM` usando la hora local del equipo que ejecuta la aplicación. Las acciones del bot solo se aceptan desde los identificadores incluidos en `TELEGRAM_ADMIN_IDS` y desde chats privados.
 
-El bot adjunta el informe almacenado para la preinscripción. Verifica las autorizaciones y el manejo de esos documentos sensibles antes de usar datos reales.
+El formulario solicita los recaudos del alumno y, para NNA, también los del representante; la autorización del Consejo de Protección se exige si quien registra no tiene filiación directa. Los archivos se guardan fuera de la carpeta pública; el bot envía primero el resumen de datos con los botones y, debajo, cada documento consecutivamente al chat privado autorizado. Verifica las autorizaciones y el manejo de estos documentos sensibles antes de usar datos reales.

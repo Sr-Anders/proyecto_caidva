@@ -1,5 +1,5 @@
 import re
-from urllib.parse import urlencode
+from urllib.parse import quote
 
 
 def schedule_review(get_db, cedula, cita):
@@ -89,7 +89,7 @@ def create_whatsapp_url(alumno):
     appointment = alumno['FechaCitaRevision'].strftime('%d/%m/%Y a las %H:%M')
     message = (
         f'Hola {name}. Le contactamos de CAIDVA Anzoátegui para informarle '
-        f'que su cita de revisión está programada para el {appointment}. '
+        f'que su cita para formalizar su inscripción fue programada para el {appointment}. '
         'Si necesita confirmar o cambiar la cita, comuníquese con el centro.'
     )
-    return f"https://wa.me/{digits}?{urlencode({'text': message})}"
+    return f'https://wa.me/{digits}?text={quote(message, safe="")}'

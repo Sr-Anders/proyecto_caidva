@@ -23,7 +23,8 @@ logging.basicConfig(
 )
 LOGGER = logging.getLogger('caidva.telegram')
 PROJECT_ROOT = Path(__file__).resolve().parent
-UPLOADS_ROOT = (PROJECT_ROOT / 'static' / 'uploads').resolve()
+UPLOADS_ROOT = (PROJECT_ROOT / 'instance' / 'uploads').resolve()
+LEGACY_UPLOADS_ROOT = (PROJECT_ROOT / 'static' / 'uploads').resolve()
 MAX_DELIVERY_ATTEMPTS = 5
 
 
@@ -110,6 +111,18 @@ class TelegramBot:
         finally:
             conn.close()
 
+    def _db_fetchall(self, query, params=()):
+        conn = self.db_factory()
+        try:
+            cursor = conn.cursor(dictionary=True)
+            try:
+                cursor.execute(query, params)
+                return cursor.fetchall()
+            finally:
+                cursor.close()
+        finally:
+            conn.close()
+
     def _db_execute(self, query, params=()):
         conn = self.db_factory()
         try:
@@ -188,14 +201,19 @@ class TelegramBot:
         birth_date = student.get('FecNacAlum')
         if hasattr(birth_date, 'strftime'):
             birth_date = birth_date.strftime('%d/%m/%Y')
-        return (
-            f'{heading}\n\n'
-            f'Estudiante: {student.get("NomAlum", "")} {student.get("ApeAlum", "")}\n'
-            f'Cédula: {student.get("CedAlum", "")}\n'
-            f'Fecha de nacimiento: {birth_date or "No indicada"}\n'
-            f'Teléfono: {student.get("NumTelAlum", "")}\n'
-            f'Línea de atención: {student.get("GradoConAlum", "")}'
-        )
+        is_nna = student.get('EsNNA')
+        student_type = 'No indicado' if is_nna is None else ('NNA' if is_nna else 'Mayor de edad')
+        details = [
+            f'Estudiante: {student.get("NomAlum", "")} {student.get("ApeAlum", "")}',
+            f'Cédula: {student.get("CedAlum", "")}',
+            f'Fecha de nacimiento: {birth_date or "No indicada"}',
+            f'Teléfono: {student.get("NumTelAlum", "")}',
+        ]
+        attention_line = str(student.get('GradoConAlum') or '').strip()
+        if attention_line and attention_line.casefold() != 'no especificada':
+            details.append(f'Línea de atención: {attention_line}')
+        details.append(f'Tipo de registro: {student_type}')
+        return f'{heading}\n\n' + '\n'.join(details)
 
     def _resolve_document_path(self, stored_path):
         if not stored_path:
@@ -205,31 +223,68 @@ class TelegramBot:
         if not path.is_absolute():
             path = PROJECT_ROOT / path
         path = path.resolve()
-        if os.path.commonpath((str(UPLOADS_ROOT), str(path))) != str(UPLOADS_ROOT):
+        allowed_roots = (UPLOADS_ROOT, LEGACY_UPLOADS_ROOT)
+        if not any(
+            os.path.commonpath((str(root), str(path))) == str(root)
+            for root in allowed_roots
+        ):
             raise ValueError('The stored report path is outside the configured uploads folder.')
         if not path.is_file():
             raise FileNotFoundError('The uploaded report file is missing.')
         return path
 
     def _send_student_notification(self, chat_id, student):
-        try:
-            document_path = self._resolve_document_path(student.get('InfMedAlum'))
-        except FileNotFoundError:
-            document_path = None
-            LOGGER.error('A pre-registration report file is missing from the uploads folder.')
-
         caption = self._card_text(student)
         fields = {
             'chat_id': chat_id,
             'reply_markup': self._notification_keyboard(student),
         }
-        if document_path:
-            fields['caption'] = caption
-            result = self.api('sendDocument', fields, document_path=document_path)
-            return result['message_id'], True
+        documents = self._db_fetchall(
+            """SELECT TipoDocumento, RutaDocumento FROM alumno_documentos
+               WHERE CedAlum = %s
+               ORDER BY TipoDocumento""",
+            (student['CedAlum'],)
+        )
+        resolved_documents = []
+        for document in documents:
+            try:
+                document_path = self._resolve_document_path(document['RutaDocumento'])
+            except FileNotFoundError:
+                LOGGER.error('A pre-registration document is missing from the uploads folder.')
+                continue
+            resolved_documents.append((document.get('TipoDocumento'), document_path))
 
-        fields['text'] = caption + '\n\nADVERTENCIA: no se encontró el documento adjunto; revisa el expediente en el sistema.'
+        if not resolved_documents and student.get('InfMedAlum'):
+            try:
+                legacy_path = self._resolve_document_path(student.get('InfMedAlum'))
+                if legacy_path:
+                    resolved_documents.append(('informe_oftalmologico', legacy_path))
+            except FileNotFoundError:
+                LOGGER.error('A pre-registration report file is missing from the uploads folder.')
+
+        if not resolved_documents:
+            fields['text'] = caption + '\n\nADVERTENCIA: no se encontraron documentos adjuntos; revisa el expediente en el sistema.'
+            result = self.api('sendMessage', fields)
+            return result['message_id'], False
+
+        labels = {
+            'foto_alumno': 'Foto reciente del alumno',
+            'cedula_alumno': 'Cédula de Identidad del alumno',
+            'partida_nacimiento': 'Partida de Nacimiento',
+            'informe_oftalmologico': 'Informe Oftalmológico',
+            'carnet_discapacidad': 'Carnet de Discapacidad',
+            'foto_representante': 'Foto reciente del representante',
+            'cedula_representante': 'Cédula de Identidad del representante',
+            'autorizacion_consejo': 'Autorización del Consejo de Protección',
+        }
+        fields['text'] = caption
         result = self.api('sendMessage', fields)
+        for document_type, document_path in resolved_documents:
+            document_fields = {
+                'chat_id': chat_id,
+                'caption': f'Documento: {labels.get(document_type, document_type)}',
+            }
+            self.api('sendDocument', document_fields, document_path=document_path)
         return result['message_id'], False
 
     def _deliver_pending_notifications(self):
@@ -257,7 +312,7 @@ class TelegramBot:
                 self._mark_delivery_failed(item, 'The pre-registration record no longer exists.')
                 continue
             try:
-                message_id, has_document = self._send_student_notification(item['ChatId'], student)
+                message_id, message_is_document = self._send_student_notification(item['ChatId'], student)
                 self._db_execute(
                     """UPDATE telegram_preinscripciones
                        SET EstadoEnvio = 'Enviado',
@@ -272,7 +327,7 @@ class TelegramBot:
                          AND EstadoEnvio = 'Pendiente'""",
                     (
                         message_id,
-                        int(has_document),
+                        int(message_is_document),
                         student.get('EstadoAlum') or 'Pendiente',
                         int(bool(student.get('WhatsAppNotificado'))),
                         student.get('FechaNotificacionWhatsApp'),
