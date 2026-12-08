@@ -45,9 +45,7 @@
         <a href="{{ url_for('index') }}" aria-label="Volver al inicio" title="Volver al inicio" class="p-2 -ml-2 rounded-xl text-on-surface-variant hover:text-on-surface hover:bg-surface-container transition-colors flex items-center justify-center cursor-pointer">
           <span class="material-symbols-outlined text-[24px]">arrow_back</span>
         </a>
-        <div class="w-11 h-11 rounded-xl bg-secondary flex items-center justify-center text-on-secondary shadow-sm">
-          <span class="material-symbols-outlined text-[24px]">visibility</span>
-        </div>
+        <img src="{{ url_for('static', filename='img/caidva-logo.png') }}" alt="" aria-hidden="true" class="w-11 h-11 rounded-xl object-contain">
         <div class="flex flex-col">
           <span class="font-headline-sm text-headline-sm text-on-surface tracking-tight leading-none">CAIDVA</span>
           <span class="font-label-sm text-label-sm text-on-surface-variant tracking-normal mt-0.5">Centro de Atención Integral de Deficiencias Visuales</span>
@@ -70,9 +68,7 @@
           
           <!-- Institutional Identity & Subtitle -->
           <div class="flex flex-col items-center text-center mb-8">
-            <div class="w-14 h-14 rounded-xl flex items-center justify-center text-on-primary shadow-md mb-4 bg-secondary">
-              <span class="material-symbols-outlined text-[30px]">visibility</span>
-            </div>
+            <img src="{{ url_for('static', filename='img/caidva-logo.png') }}" alt="Logo de CAIDVA" class="w-14 h-14 rounded-xl object-contain mb-4">
             <span class="font-label-md text-label-md text-secondary tracking-widest uppercase mb-1">Módulo de Autenticación para administradores</span>
             <h1 class="font-headline-md text-headline-md text-on-surface tracking-tight">Iniciar Sesión</h1>
             <p class="font-body-md text-body-md text-on-surface-variant mt-2 leading-relaxed">
