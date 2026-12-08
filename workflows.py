@@ -90,6 +90,8 @@ def create_whatsapp_url(alumno):
     message = (
         f'Hola {name}. Le contactamos de CAIDVA Anzoátegui para informarle '
         f'que su cita para formalizar su inscripción fue programada para el {appointment}. '
+        'Para concretar la matriculación, debe acudir a la entrevista con una carpeta física '
+        'que contenga los documentos originales y las copias de todos los recaudos adjuntados en el formulario. '
         'Si necesita confirmar o cambiar la cita, comuníquese con el centro.'
     )
     return f'https://wa.me/{digits}?text={quote(message, safe="")}'

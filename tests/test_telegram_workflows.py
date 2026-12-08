@@ -218,6 +218,9 @@ class TelegramWorkflowTests(unittest.TestCase):
         message = parse_qs(parsed.query)['text'][0]
         self.assertIn('Ana Pérez', message)
         self.assertIn('15/12/2026 a las 10:30', message)
+        self.assertIn('carpeta física', message)
+        self.assertIn('documentos originales', message)
+        self.assertIn('copias de todos los recaudos adjuntados en el formulario', message)
 
     def test_bot_keyboard_changes_when_appointment_is_scheduled(self):
         bot = TelegramBot('test-token', [123], db_factory=lambda: None)

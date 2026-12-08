@@ -9,6 +9,7 @@
   <link rel="stylesheet" href="{{ url_for('static', filename='fonts/inter.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='icons/material-symbols.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/page-transitions.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/review-actions.css') }}">
 
   <script>
     tailwind.config = {
@@ -285,8 +286,8 @@
             <button class="filter-pill px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors bg-blue-600 text-white" onclick="applyCategoryFilter('all', this)" type="button">
               Todos
             </button>
-            <button class="filter-pill px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors bg-slate-100 text-slate-700 hover:bg-slate-200" onclick="applyCategoryFilter('Menores de Edad', this)" type="button">
-              Menores de Edad
+            <button aria-label="Filtrar por Niño, Niña o Adolescente (NNA)" class="filter-pill px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors bg-slate-100 text-slate-700 hover:bg-slate-200" onclick="applyCategoryFilter('NNA', this)" type="button">
+              NNA
             </button>
             <button class="filter-pill px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors bg-slate-100 text-slate-700 hover:bg-slate-200" onclick="applyCategoryFilter('Mayores de Edad', this)" type="button">
               Mayores de Edad
@@ -311,6 +312,7 @@
                 <th class="py-3.5 px-4 text-center" scope="col">Edad / Nacimiento</th>
                 <th class="py-3.5 px-4 text-center" scope="col">Teléfono de Contacto</th>
                 <th class="py-3.5 px-4 text-center" scope="col">Estado Expediente</th>
+                <th class="py-3.5 px-4 text-center" scope="col">Documentación</th>
               </tr>
             </thead>
             <tbody class="divide-y divide-slate-100 bg-white" id="alumnos-table-body">
@@ -326,6 +328,12 @@
                       <span class="w-2 h-2 rounded-full bg-green-500"></span>
                       Activo
                     </span>
+                  </td>
+                  <td class="py-3.5 px-4 text-center text-sm text-slate-700">
+                    <a class="review-action review-action--documents" href="{{ url_for('documentos_alumno', cedula=alumno.CedAlum, volver='dashboard') }}">
+                      <span class="material-symbols-outlined" aria-hidden="true">folder_open</span>
+                      Ver documentos
+                    </a>
                   </td>
                 </tr>
               {% endfor %}

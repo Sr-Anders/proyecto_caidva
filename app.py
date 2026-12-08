@@ -1,9 +1,11 @@
-from flask import Flask, render_template, request, redirect, url_for, session, flash, send_file
+from flask import Flask, abort, render_template, request, redirect, url_for, session, flash, send_file
 from datetime import datetime
 import mysql.connector
+import mimetypes
 import os
 import io
 import uuid
+from pathlib import Path
 from werkzeug.utils import secure_filename
 from reportlab.pdfgen import canvas
 from reportlab.lib.pagesizes import letter
@@ -51,6 +53,44 @@ db_config = {
 
 def get_db():
     return mysql.connector.connect(**db_config)
+
+def _resolve_document_file(stored_path):
+    if not stored_path:
+        return None
+
+    path = Path(stored_path)
+    if not path.is_absolute():
+        path = Path(PROJECT_ROOT) / path
+    try:
+        path = path.resolve()
+    except (OSError, RuntimeError):
+        app.logger.warning('Refusing to serve a document with an invalid stored path.')
+        return None
+
+    allowed_roots = (
+        Path(app.config['UPLOAD_FOLDER']).resolve(),
+        (Path(PROJECT_ROOT) / 'static' / 'uploads').resolve(),
+    )
+    is_allowed = False
+    for root in allowed_roots:
+        try:
+            common_path = os.path.commonpath((str(root), str(path)))
+        except ValueError:
+            continue
+        if os.path.normcase(common_path) == os.path.normcase(str(root)):
+            is_allowed = True
+            break
+
+    if not is_allowed:
+        app.logger.warning('Refusing to serve a document outside the configured uploads folders.')
+        return None
+    if path.suffix.casefold() not in ALLOWED_DOCUMENT_EXTENSIONS:
+        app.logger.warning('Refusing to serve a document with an unsupported extension.')
+        return None
+    if not path.is_file():
+        app.logger.warning('Requested uploaded document is missing.')
+        return None
+    return path
 
 def _telegram_recipient_ids():
     if not get_bot_token():
@@ -102,7 +142,7 @@ def registro():
         es_nna = request.form.get('es_nna')
         familiar_directo = request.form.get('familiar_directo')
         if es_nna not in {'si', 'no'}:
-            flash('Indique si el estudiante es Niño, Niña o Adolescente.', 'warning')
+            flash('Indique si el estudiante es Niño, Niña o Adolescente (NNA).', 'warning')
             return render_template('registro.html')
         if es_nna == 'si' and familiar_directo not in {'si', 'no'}:
             flash('Indique si quien registra es familiar con filiación directa.', 'warning')
@@ -413,6 +453,115 @@ def denegados():
         conn.close()
         return render_template('denegados.html', alumnos=alumnos_denegados, total_denegados=total_denegados, total_pendientes=total_pendientes, total_matriculados=total_matriculados, total_revision=total_revision)
     return redirect(url_for('login'))
+
+@app.route('/admin/alumnos/<cedula>/documentos')
+def documentos_alumno(cedula):
+    if session.get('rol') != 'administrador':
+        return redirect(url_for('login'))
+
+    conn = get_db()
+    cursor = conn.cursor(dictionary=True)
+    try:
+        cursor.execute(
+            """SELECT CedAlum, NomAlum, ApeAlum, InfMedAlum
+               FROM alumno WHERE CedAlum = %s""",
+            (cedula,)
+        )
+        alumno = cursor.fetchone()
+        if not alumno:
+            abort(404)
+
+        cursor.execute(
+            """SELECT TipoDocumento, RutaDocumento
+               FROM alumno_documentos WHERE CedAlum = %s""",
+            (cedula,)
+        )
+        filas_documentos = cursor.fetchall()
+    finally:
+        cursor.close()
+        conn.close()
+
+    rutas_por_tipo = {}
+    for fila in filas_documentos:
+        tipo = fila['TipoDocumento']
+        if tipo not in DOCUMENT_FIELDS:
+            app.logger.warning('Ignoring an unknown stored document type.')
+            continue
+        rutas_por_tipo[tipo] = fila['RutaDocumento']
+
+    if not rutas_por_tipo.get('informe_oftalmologico') and alumno.get('InfMedAlum'):
+        rutas_por_tipo['informe_oftalmologico'] = alumno['InfMedAlum']
+
+    documentos = []
+    for tipo in DOCUMENT_FIELD_ORDER:
+        if tipo not in rutas_por_tipo:
+            continue
+        documentos.append({
+            'tipo': tipo,
+            'nombre': DOCUMENT_FIELDS[tipo],
+            'disponible': _resolve_document_file(rutas_por_tipo[tipo]) is not None,
+        })
+
+    return_endpoints = {
+        'dashboard': 'dashboard',
+        'pre_registros': 'pre_registros',
+        'en_revision': 'en_revision',
+        'denegados': 'denegados',
+    }
+    return_endpoint = return_endpoints.get(request.args.get('volver'), 'dashboard')
+    return render_template(
+        'documentos_alumno.html',
+        alumno=alumno,
+        documentos=documentos,
+        volver_url=url_for(return_endpoint),
+    )
+
+@app.route('/admin/alumnos/<cedula>/documentos/<tipo>')
+def ver_documento_alumno(cedula, tipo):
+    if session.get('rol') != 'administrador':
+        return redirect(url_for('login'))
+    if tipo not in DOCUMENT_FIELDS:
+        abort(404)
+
+    conn = get_db()
+    cursor = conn.cursor(dictionary=True)
+    try:
+        cursor.execute(
+            """SELECT a.InfMedAlum, d.RutaDocumento
+               FROM alumno AS a
+               LEFT JOIN alumno_documentos AS d
+                 ON d.CedAlum = a.CedAlum AND d.TipoDocumento = %s
+               WHERE a.CedAlum = %s""",
+            (tipo, cedula)
+        )
+        registro_documento = cursor.fetchone()
+    finally:
+        cursor.close()
+        conn.close()
+
+    if not registro_documento:
+        abort(404)
+
+    stored_path = registro_documento['RutaDocumento']
+    if not stored_path and tipo == 'informe_oftalmologico':
+        stored_path = registro_documento['InfMedAlum']
+    document_path = _resolve_document_file(stored_path)
+    if not document_path:
+        abort(404)
+
+    mimetype = mimetypes.guess_type(str(document_path))[0]
+    if mimetype not in {'application/pdf', 'image/jpeg', 'image/png'}:
+        abort(404)
+
+    response = send_file(
+        str(document_path),
+        mimetype=mimetype,
+        as_attachment=False,
+        download_name=document_path.name,
+    )
+    response.headers['Cache-Control'] = 'private, no-store'
+    response.headers['X-Content-Type-Options'] = 'nosniff'
+    return response
 
 @app.route('/generar_pdf')
 def generar_pdf():

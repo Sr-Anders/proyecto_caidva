@@ -67,6 +67,17 @@
   background: #fef3c7;
 }
 
+.review-action--documents {
+  color: #1d4ed8;
+  background: #eff6ff;
+  border-color: #bfdbfe;
+  text-decoration: none;
+}
+
+.review-action--documents:hover {
+  background: #dbeafe;
+}
+
 .review-action--deny {
   color: #be123c;
   background: #fff1f2;
