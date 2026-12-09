@@ -11,8 +11,11 @@ import uuid
 from pathlib import Path
 from werkzeug.utils import secure_filename
 from werkzeug.security import check_password_hash, generate_password_hash
-from reportlab.pdfgen import canvas
 from reportlab.lib.pagesizes import letter
+from reportlab.lib import colors
+from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
+from reportlab.lib.enums import TA_CENTER
+from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer, Table, TableStyle
 from telegram_settings import get_admin_ids, get_bot_token
 from workflows import (
     create_whatsapp_url,
@@ -910,30 +913,244 @@ def generar_pdf():
         return access_denied
 
     buffer = io.BytesIO()
-    p = canvas.Canvas(buffer, pagesize=letter)
-    
-    p.drawString(100, 750, "REPÚBLICA BOLIVARIANA DE VENEZUELA")
-    p.drawString(100, 735, "CENTRO DE ATENCIÓN INTEGRAL DE DEFICIENCIAS VISUALES ANZOÁTEGUI (CAIDVA)")
-    p.drawString(100, 710, "REPORTE OFICIAL DE MATRÍCULA Y ESTUDIANTES")
-    
     conn = get_db()
     cursor = conn.cursor(dictionary=True)
-    cursor.execute("SELECT * FROM alumno WHERE Archivado = 0")
-    alumnos = cursor.fetchall()
-    cursor.close()
-    conn.close()
-    
-    y = 670
-    for alum in alumnos:
-        p.drawString(100, y, f"Cédula: {alum['CedAlum']} - Grado/Línea: {alum['GradoConAlum']} - Tel: {alum['NumTelAlum']}")
-        y -= 25
-        if y < 50:
-            p.showPage()
-            y = 750
-            
-    p.save()
+    try:
+        cursor.execute(
+            """SELECT NomAlum, ApeAlum, CedAlum, EstadoAlum, FechaCitaRevision
+               FROM alumno
+               WHERE Archivado = 0
+               ORDER BY
+                   CASE
+                       WHEN EstadoAlum = 'Pendiente' THEN 1
+                       WHEN EstadoAlum = 'En Revisión' OR EstadoAlum = 'En revisión' THEN 2
+                       WHEN EstadoAlum = 'Aprobado' THEN 3
+                       WHEN EstadoAlum = 'Denegado' THEN 4
+                       ELSE 5
+                   END,
+                   ApeAlum,
+                   NomAlum"""
+        )
+        alumnos = cursor.fetchall()
+    finally:
+        cursor.close()
+        conn.close()
+
+    estados = {
+        'Pendiente': 0,
+        'En revisión': 0,
+        'Aprobado': 0,
+        'Denegado': 0,
+    }
+    for alumno in alumnos:
+        estado = str(alumno.get('EstadoAlum') or '').strip().casefold()
+        if estado == 'pendiente':
+            estados['Pendiente'] += 1
+        elif estado in ('en revisión', 'en revision'):
+            estados['En revisión'] += 1
+        elif estado == 'aprobado':
+            estados['Aprobado'] += 1
+        elif estado == 'denegado':
+            estados['Denegado'] += 1
+
+    def format_appointment(value):
+        if not value:
+            return 'Sin cita'
+        if isinstance(value, datetime):
+            return value.strftime('%d/%m/%Y %H:%M')
+        try:
+            parsed = datetime.fromisoformat(str(value).strip())
+            return parsed.strftime('%d/%m/%Y %H:%M')
+        except ValueError:
+            return str(value)
+
+    styles = getSampleStyleSheet()
+    title_style = ParagraphStyle(
+        'ReportTitle',
+        parent=styles['Heading1'],
+        alignment=TA_CENTER,
+        textColor=colors.HexColor('#0F172A'),
+        fontSize=16,
+        leading=20,
+        spaceAfter=6,
+    )
+    section_style = ParagraphStyle(
+        'ReportSection',
+        parent=styles['Heading2'],
+        textColor=colors.HexColor('#1E293B'),
+        fontSize=11,
+        leading=14,
+        spaceBefore=8,
+        spaceAfter=6,
+    )
+    small_style = ParagraphStyle(
+        'ReportSmall',
+        parent=styles['BodyText'],
+        fontSize=8,
+        leading=10,
+    )
+
+    def draw_page(canvas, doc):
+        width, height = letter
+        canvas.saveState()
+        canvas.setFillColor(colors.HexColor('#0F172A'))
+        canvas.rect(0, height - 56, width, 56, fill=1, stroke=0)
+        canvas.setFillColor(colors.white)
+        canvas.setFont('Helvetica-Bold', 11)
+        canvas.drawString(36, height - 27, 'CAIDVA')
+        canvas.setFont('Helvetica', 8)
+        canvas.drawString(
+            36,
+            height - 42,
+            'Reporte general de preinscripciones',
+        )
+        canvas.setFont('Helvetica', 8)
+        canvas.drawRightString(
+            width - 36,
+            height - 42,
+            f"Página {doc.page}",
+        )
+        canvas.setFillColor(colors.HexColor('#64748B'))
+        canvas.setFont('Helvetica', 7)
+        canvas.drawString(
+            36,
+            22,
+            'CAIDVA - Uso institucional',
+        )
+        canvas.restoreState()
+
+    document = SimpleDocTemplate(
+        buffer,
+        pagesize=letter,
+        rightMargin=36,
+        leftMargin=36,
+        topMargin=78,
+        bottomMargin=38,
+        title='Reporte general de preinscripciones',
+        author='CAIDVA',
+    )
+
+    story = [
+        Paragraph('Reporte general de preinscripciones', title_style),
+        Paragraph(
+            f"Fecha de generación: {datetime.now().strftime('%d/%m/%Y %H:%M')}",
+            ParagraphStyle(
+                'ReportDate',
+                parent=styles['BodyText'],
+                alignment=TA_CENTER,
+                textColor=colors.HexColor('#475569'),
+                fontSize=9,
+                leading=12,
+                spaceAfter=10,
+            ),
+        ),
+        Paragraph('Resumen', section_style),
+    ]
+
+    summary_data = [[
+        'Total',
+        'Pendientes',
+        'En revisión',
+        'Aprobados',
+        'Denegados',
+    ], [
+        str(len(alumnos)),
+        str(estados['Pendiente']),
+        str(estados['En revisión']),
+        str(estados['Aprobado']),
+        str(estados['Denegado']),
+    ]]
+    summary_table = Table(summary_data, colWidths=[108] * 5)
+    summary_table.setStyle(TableStyle([
+        ('BACKGROUND', (0, 0), (-1, 0), colors.HexColor('#E2E8F0')),
+        ('TEXTCOLOR', (0, 0), (-1, 0), colors.HexColor('#334155')),
+        ('FONTNAME', (0, 0), (-1, 0), 'Helvetica-Bold'),
+        ('FONTNAME', (0, 1), (-1, 1), 'Helvetica-Bold'),
+        ('FONTSIZE', (0, 0), (-1, -1), 8),
+        ('ALIGN', (0, 0), (-1, -1), 'CENTER'),
+        ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
+        ('GRID', (0, 0), (-1, -1), 0.5, colors.HexColor('#CBD5E1')),
+        ('TOPPADDING', (0, 0), (-1, -1), 7),
+        ('BOTTOMPADDING', (0, 0), (-1, -1), 7),
+        ('BACKGROUND', (0, 1), (-1, 1), colors.white),
+    ]))
+    story.extend([summary_table, Spacer(1, 10), Paragraph('Expedientes por estado', section_style)])
+
+    def normalize_status(value):
+        status = str(value or '').strip().casefold()
+        if status == 'pendiente':
+            return 'Pendiente'
+        if status in ('en revisión', 'en revision'):
+            return 'En revisión'
+        if status == 'aprobado':
+            return 'Aprobado'
+        if status == 'denegado':
+            return 'Denegado'
+        return 'Sin estado'
+
+    grouped_students = {
+        'Pendiente': [],
+        'En revisión': [],
+        'Aprobado': [],
+        'Denegado': [],
+        'Sin estado': [],
+    }
+    for alumno in alumnos:
+        grouped_students[normalize_status(alumno.get('EstadoAlum'))].append(alumno)
+
+    for status in ('Pendiente', 'En revisión', 'Aprobado', 'Denegado', 'Sin estado'):
+        students = grouped_students[status]
+        if not students:
+            continue
+
+        story.append(Paragraph(f"{status} ({len(students)})", section_style))
+        table_data = [['Nombre del alumno', 'Cédula', 'Estado', 'Fecha de cita']]
+        for alumno in students:
+            nombre = ' '.join(filter(None, (
+                str(alumno.get('NomAlum') or '').strip(),
+                str(alumno.get('ApeAlum') or '').strip(),
+            ))) or 'Sin nombre'
+            table_data.append([
+                Paragraph(nombre, small_style),
+                str(alumno.get('CedAlum') or 'Sin cédula'),
+                normalize_status(alumno.get('EstadoAlum')),
+                format_appointment(alumno.get('FechaCitaRevision')),
+            ])
+
+        students_table = Table(
+            table_data,
+            colWidths=[205, 95, 110, 130],
+            repeatRows=1,
+            hAlign='LEFT',
+        )
+        students_table.setStyle(TableStyle([
+            ('BACKGROUND', (0, 0), (-1, 0), colors.HexColor('#1E3A5F')),
+            ('TEXTCOLOR', (0, 0), (-1, 0), colors.white),
+            ('FONTNAME', (0, 0), (-1, 0), 'Helvetica-Bold'),
+            ('FONTSIZE', (0, 0), (-1, -1), 8),
+            ('ALIGN', (1, 0), (1, -1), 'CENTER'),
+            ('ALIGN', (2, 0), (-1, -1), 'CENTER'),
+            ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
+            ('GRID', (0, 0), (-1, -1), 0.5, colors.HexColor('#CBD5E1')),
+            ('ROWBACKGROUNDS', (0, 1), (-1, -1), [
+                colors.white,
+                colors.HexColor('#F8FAFC'),
+            ]),
+            ('TOPPADDING', (0, 0), (-1, -1), 6),
+            ('BOTTOMPADDING', (0, 0), (-1, -1), 6),
+            ('LEFTPADDING', (0, 0), (-1, -1), 5),
+            ('RIGHTPADDING', (0, 0), (-1, -1), 5),
+        ]))
+        story.extend([students_table, Spacer(1, 8)])
+
+    document.build(story, onFirstPage=draw_page, onLaterPages=draw_page)
     buffer.seek(0)
-    return send_file(buffer, as_attachment=True, download_name="reporte_caidva.pdf", mimetype='application/pdf')
+    return send_file(
+        buffer,
+        as_attachment=True,
+        download_name='reporte_general_preinscripciones.pdf',
+        mimetype='application/pdf',
+    )
 
 @app.route('/logout')
 def logout():

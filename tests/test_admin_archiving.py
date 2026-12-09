@@ -222,14 +222,28 @@ class AdminArchivingTests(unittest.TestCase):
 
         report_connection = FakeArchiveConnection(rows=[{
             'CedAlum': 'V-123',
-            'GradoConAlum': 'Primero',
-            'NumTelAlum': '04141234567',
+            'NomAlum': 'Ana',
+            'ApeAlum': 'Pérez',
+            'EstadoAlum': 'Aprobado',
+            'FechaCitaRevision': None,
         }])
         with patch.object(app_module, 'get_db', return_value=report_connection):
             report_response = self.client.get('/generar_pdf')
 
         self.assertEqual(report_response.status_code, 200)
         self.assertEqual(report_response.mimetype, 'application/pdf')
+        self.assertIn(
+            'NomAlum, ApeAlum, CedAlum, EstadoAlum, FechaCitaRevision',
+            report_connection.fake_cursor.executions[0][0],
+        )
+        self.assertIn(
+            "WHEN EstadoAlum = 'Pendiente'",
+            report_connection.fake_cursor.executions[0][0],
+        )
+        self.assertNotIn(
+            'NumTelAlum',
+            report_connection.fake_cursor.executions[0][0],
+        )
 
     def test_archiving_and_restoring_require_login(self):
         with patch.object(
