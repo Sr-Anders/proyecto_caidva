@@ -1,33 +1,137 @@
 from flask import Flask, abort, render_template, request, redirect, url_for, session, flash, send_file
 from datetime import datetime
+import hmac
 import mysql.connector
 import mimetypes
 import os
 import io
+import re
+import secrets
 import uuid
 from pathlib import Path
 from werkzeug.utils import secure_filename
+from werkzeug.security import check_password_hash, generate_password_hash
 from reportlab.pdfgen import canvas
 from reportlab.lib.pagesizes import letter
 from telegram_settings import get_admin_ids, get_bot_token
-from workflows import create_whatsapp_url, mark_whatsapp_notified, schedule_review, update_review_status
+from workflows import (
+    create_whatsapp_url,
+    mark_whatsapp_notified,
+    schedule_review,
+    set_student_archived,
+    update_review_status,
+)
 
 app = Flask(__name__)
-app.secret_key = 'your_secret_key' 
+app.secret_key = os.environ.get('FLASK_SECRET_KEY') or secrets.token_urlsafe(48)
+if not os.environ.get('FLASK_SECRET_KEY'):
+    app.logger.warning(
+        'FLASK_SECRET_KEY is not configured; sessions will expire when the application restarts.'
+    )
+
+ADMINISTRATOR_ROLE = 'administrador'
+EMPLOYEE_ROLE = 'empleado'
+RECORD_VIEW_ROLES = {ADMINISTRATOR_ROLE, EMPLOYEE_ROLE}
 
 PROJECT_ROOT = os.path.dirname(os.path.abspath(__file__))
 UPLOAD_FOLDER = os.path.join(app.instance_path, 'uploads')
 app.config['UPLOAD_FOLDER'] = UPLOAD_FOLDER
 os.makedirs(UPLOAD_FOLDER, exist_ok=True)
 
+
+def _require_administrator():
+    if session.get('rol') == ADMINISTRATOR_ROLE:
+        return None
+    if 'rol' not in session:
+        return redirect(url_for('login'))
+    abort(403)
+
+
+def _require_preinscription_management():
+    if session.get('rol') in RECORD_VIEW_ROLES:
+        return None
+    if 'rol' not in session:
+        return redirect(url_for('login'))
+    abort(403)
+
+
+def _employee_management_csrf_token():
+    token = session.get('_employee_management_csrf_token')
+    if not token:
+        token = secrets.token_urlsafe(32)
+        session['_employee_management_csrf_token'] = token
+    return token
+
+
+def _validate_employee_management_csrf_token():
+    expected = session.get('_employee_management_csrf_token', '')
+    submitted = request.form.get('csrf_token', '')
+    if not expected or not submitted or not hmac.compare_digest(expected, submitted):
+        abort(400)
+
+
+def _verify_login_password(user, password, cursor, connection):
+    stored_password = user.get('password')
+    if not isinstance(stored_password, str):
+        return False
+
+    if stored_password.startswith(('scrypt:', 'pbkdf2:')):
+        return check_password_hash(stored_password, password)
+
+    if not hmac.compare_digest(stored_password.encode('utf-8'), password.encode('utf-8')):
+        return False
+
+    cursor.execute(
+        'UPDATE usuario SET password = %s WHERE id = %s AND password = %s',
+        (generate_password_hash(password), user['id'], stored_password),
+    )
+    if cursor.rowcount != 1:
+        connection.rollback()
+        return False
+    connection.commit()
+    return True
+
+
+@app.before_request
+def enforce_active_employee_session():
+    if (
+        session.get('rol') != EMPLOYEE_ROLE
+        or 'user_id' not in session
+        or request.endpoint in {'static', 'logout'}
+    ):
+        return None
+
+    conn = get_db()
+    cursor = conn.cursor(dictionary=True)
+    try:
+        cursor.execute(
+            'SELECT rol, activo FROM usuario WHERE id = %s',
+            (session['user_id'],),
+        )
+        user = cursor.fetchone()
+    finally:
+        cursor.close()
+        conn.close()
+
+    if (
+        not user
+        or user.get('rol') != EMPLOYEE_ROLE
+        or not bool(user.get('activo', 0))
+    ):
+        session.clear()
+        flash('La cuenta ya no está activa. Contacte al administrador.', 'warning')
+        return redirect(url_for('login'))
+    return None
+
+
 DOCUMENT_FIELDS = {
     'foto_alumno': 'Foto reciente del alumno',
-    'cedula_alumno': 'Copia de la Cédula de Identidad del alumno',
-    'partida_nacimiento': 'Partida de Nacimiento',
-    'informe_oftalmologico': 'Copia del informe Oftalmológico',
-    'carnet_discapacidad': 'Copia del Carnet de Discapacidad',
+    'cedula_alumno': 'Copia de la cédula de identidad del alumno',
+    'partida_nacimiento': 'Partida de nacimiento',
+    'informe_oftalmologico': 'Copia del informe oftalmológico',
+    'carnet_discapacidad': 'Copia del carné de discapacidad',
     'foto_representante': 'Foto reciente del representante',
-    'cedula_representante': 'Copia de la Cédula de Identidad del representante',
+    'cedula_representante': 'Copia de la cédula de identidad del representante',
     'autorizacion_consejo': 'Autorización del Consejo de Protección',
 }
 DOCUMENT_FIELD_ORDER = (
@@ -114,27 +218,155 @@ def index():
 @app.route('/login', methods=['GET', 'POST'])
 def login():
     if request.method == 'POST':
-        correo = request.form['correo']
-        password = request.form['password']
+        correo = request.form.get('correo', '').strip().lower()
+        password = request.form.get('password', '')
         
         conn = get_db()
         cursor = conn.cursor(dictionary=True)
-        cursor.execute("SELECT * FROM usuario WHERE correo = %s AND password = %s", (correo, password))
-        user = cursor.fetchone()
-        cursor.close()
-        conn.close()
+        try:
+            cursor.execute("SELECT * FROM usuario WHERE correo = %s", (correo,))
+            user = cursor.fetchone()
+            authenticated = (
+                user is not None
+                and bool(user.get('activo', 1))
+                and _verify_login_password(user, password, cursor, conn)
+            )
+        finally:
+            cursor.close()
+            conn.close()
         
-        if user:
+        if authenticated:
             session['user_id'] = user['id']
             session['rol'] = user['rol']
             session['correo'] = user['correo']
-            if user['rol'] == 'administrador':
+            if user['rol'] in RECORD_VIEW_ROLES:
                 return redirect(url_for('dashboard'))
             else:
                 return redirect(url_for('index'))
         else:
             flash('Correo o contraseña incorrectos.', 'danger')
     return render_template('login.html')
+
+@app.route('/admin/empleados', methods=['GET', 'POST'])
+def administrar_empleados():
+    access_denied = _require_administrator()
+    if access_denied is not None:
+        return access_denied
+
+    if request.method == 'POST':
+        _validate_employee_management_csrf_token()
+        nombre = request.form.get('nombre', '').strip()
+        correo = request.form.get('correo', '').strip().lower()
+        password = request.form.get('password', '')
+        confirmar_password = request.form.get('confirmar_password', '')
+
+        if not nombre or len(nombre) > 100:
+            flash('Ingrese un nombre de hasta 100 caracteres.', 'warning')
+            return redirect(url_for('administrar_empleados'))
+        if (
+            len(correo) > 100
+            or not re.fullmatch(r'[^@\s]+@[^@\s]+\.[^@\s]+', correo)
+        ):
+            flash('Ingrese un correo electrónico válido.', 'warning')
+            return redirect(url_for('administrar_empleados'))
+        if not 12 <= len(password) <= 128:
+            flash('La contraseña debe tener entre 12 y 128 caracteres.', 'warning')
+            return redirect(url_for('administrar_empleados'))
+        if password != confirmar_password:
+            flash('Las contraseñas no coinciden.', 'warning')
+            return redirect(url_for('administrar_empleados'))
+
+        conn = get_db()
+        cursor = conn.cursor(dictionary=True)
+        try:
+            cursor.execute('SELECT id FROM usuario WHERE correo = %s', (correo,))
+            if cursor.fetchone():
+                flash('Ya existe una cuenta con ese correo electrónico.', 'warning')
+                return redirect(url_for('administrar_empleados'))
+
+            cursor.execute(
+                """INSERT INTO usuario (nombre, correo, password, rol, activo)
+                   VALUES (%s, %s, %s, %s, %s)""",
+                (
+                    nombre,
+                    correo,
+                    generate_password_hash(password),
+                    EMPLOYEE_ROLE,
+                    1,
+                )
+            )
+            conn.commit()
+        except mysql.connector.IntegrityError as exc:
+            conn.rollback()
+            if exc.errno == 1062:
+                flash('Ya existe una cuenta con ese correo electrónico.', 'warning')
+                return redirect(url_for('administrar_empleados'))
+            raise
+        finally:
+            cursor.close()
+            conn.close()
+
+        flash('La cuenta de empleado se creó correctamente.', 'success')
+        return redirect(url_for('administrar_empleados'))
+
+    conn = get_db()
+    cursor = conn.cursor(dictionary=True)
+    try:
+        cursor.execute(
+            """SELECT id, COALESCE(nombre, correo) AS nombre, correo, activo
+               FROM usuario
+               WHERE rol = %s
+               ORDER BY activo DESC, nombre, correo""",
+            (EMPLOYEE_ROLE,),
+        )
+        empleados = cursor.fetchall()
+    finally:
+        cursor.close()
+        conn.close()
+
+    return render_template(
+        'empleados.html',
+        empleados=empleados,
+        csrf_token=_employee_management_csrf_token(),
+    )
+
+
+def _set_employee_active(employee_id, active):
+    access_denied = _require_administrator()
+    if access_denied is not None:
+        return access_denied
+    _validate_employee_management_csrf_token()
+
+    conn = get_db()
+    cursor = conn.cursor()
+    try:
+        cursor.execute(
+            """UPDATE usuario SET activo = %s
+               WHERE id = %s AND rol = %s AND activo != %s""",
+            (active, employee_id, EMPLOYEE_ROLE, active),
+        )
+        if cursor.rowcount:
+            conn.commit()
+            message = 'activó' if active else 'desactivó'
+            flash(f'Se {message} la cuenta de empleado.', 'success')
+        else:
+            conn.rollback()
+            flash('No se encontró una cuenta que requiera ese cambio.', 'warning')
+    finally:
+        cursor.close()
+        conn.close()
+    return redirect(url_for('administrar_empleados'))
+
+
+@app.route('/admin/empleados/<int:employee_id>/desactivar', methods=['POST'])
+def desactivar_empleado(employee_id):
+    return _set_employee_active(employee_id, 0)
+
+
+@app.route('/admin/empleados/<int:employee_id>/activar', methods=['POST'])
+def activar_empleado(employee_id):
+    return _set_employee_active(employee_id, 1)
+
 
 @app.route('/registro', methods=['GET', 'POST'])
 def registro():
@@ -146,6 +378,67 @@ def registro():
             return render_template('registro.html')
         if es_nna == 'si' and familiar_directo not in {'si', 'no'}:
             flash('Indique si quien registra es familiar con filiación directa.', 'warning')
+            return render_template('registro.html')
+
+        correo_alum = request.form.get('correo_alum', '').strip()
+        if (
+            len(correo_alum) > 254
+            or not re.fullmatch(r'[^@\s]+@[^@\s]+\.[^@\s]+', correo_alum)
+        ):
+            flash('Ingrese un correo electrónico válido.', 'warning')
+            return render_template('registro.html')
+
+        nombres_alum = request.form.get('nombres_alum', '').strip()
+        apellidos_alum = request.form.get('apellidos_alum', '').strip()
+        ced_alum = request.form.get('ced_alum', '').strip()
+        tel_alum = request.form.get('tel_alum', '').strip()
+        direccion_alum = request.form.get('dir_alum', '').strip()
+
+        for label, value, max_length in (
+            ('los nombres', nombres_alum, 100),
+            ('los apellidos', apellidos_alum, 100),
+            ('la cédula del alumno', ced_alum, 20),
+            ('el teléfono de contacto', tel_alum, 50),
+            ('la dirección de habitación', direccion_alum, 255),
+        ):
+            if not value:
+                flash(f'Ingrese {label}.', 'warning')
+                return render_template('registro.html')
+            if len(value) > max_length:
+                flash(
+                    f'No exceda el máximo de {max_length} caracteres para {label}.',
+                    'warning'
+                )
+                return render_template('registro.html')
+
+        if (
+            not re.fullmatch(r'[0-9+() -]+', tel_alum)
+            or not 7 <= len(re.sub(r'\D', '', tel_alum)) <= 15
+        ):
+            flash('Ingrese un teléfono válido con entre 7 y 15 dígitos.', 'warning')
+            return render_template('registro.html')
+
+        try:
+            fec_nac = datetime.strptime(
+                request.form.get('fec_nac', ''),
+                '%Y-%m-%d'
+            ).date()
+        except ValueError:
+            flash('Ingrese una fecha de nacimiento válida.', 'warning')
+            return render_template('registro.html')
+        hoy = datetime.now().date()
+        if fec_nac > hoy:
+            flash('La fecha de nacimiento no puede ser futura.', 'warning')
+            return render_template('registro.html')
+        edad = hoy.year - fec_nac.year - (
+            (hoy.month, hoy.day) < (fec_nac.month, fec_nac.day)
+        )
+        if (es_nna == 'si') != (edad < 18):
+            flash(
+                'La fecha de nacimiento no coincide con la opción seleccionada. '
+                'Seleccione NNA para personas de hasta 17 años y adulto para personas de 18 años o más.',
+                'warning'
+            )
             return render_template('registro.html')
 
         required_documents = {
@@ -189,11 +482,6 @@ def registro():
                     return render_template('registro.html')
                 uploaded_documents[field] = uploaded_file
 
-        nombres_alum = request.form['nombres_alum']
-        apellidos_alum = request.form['apellidos_alum']
-        ced_alum = request.form['ced_alum']
-        fec_nac = request.form['fec_nac']
-        tel_alum = request.form['tel_alum']
         acepta_whatsapp = request.form.get('acepta_whatsapp') == 'on'
         telegram_chat_ids = _telegram_recipient_ids()
 
@@ -225,9 +513,9 @@ def registro():
 
             # 2. Guardar los datos del estudiante
             cursor.execute("""
-                INSERT INTO alumno (NomAlum, ApeAlum, CedAlum, EsNNA, CodInsEdu, FecNacAlum, GradoConAlum, InfMedAlum, NumTelAlum, AceptaWhatsApp)
-                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
-            """, (nombres_alum, apellidos_alum, ced_alum, es_nna == 'si', cod_ins_edu, fec_nac, grado_con_alum, inf_med_path, tel_alum, acepta_whatsapp))
+                INSERT INTO alumno (NomAlum, ApeAlum, CedAlum, EsNNA, CodInsEdu, FecNacAlum, GradoConAlum, InfMedAlum, NumTelAlum, CorreoAlum, DirAlum, AceptaWhatsApp)
+                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+            """, (nombres_alum, apellidos_alum, ced_alum, es_nna == 'si', cod_ins_edu, fec_nac, grado_con_alum, inf_med_path, tel_alum, correo_alum, direccion_alum, acepta_whatsapp))
             for field, file_path in stored_paths.items():
                 cursor.execute(
                     """INSERT INTO alumno_documentos (CedAlum, TipoDocumento, RutaDocumento)
@@ -241,7 +529,10 @@ def registro():
                     (ced_alum, chat_id)
                 )
             conn.commit()
-            flash('Nueva preinscripcion pendiente.', 'success')
+            flash(
+                'Su preinscripción se envió correctamente. Revisaremos su solicitud y nos comunicaremos con usted.',
+                'success'
+            )
         except Exception as e:
             if conn:
                 conn.rollback()
@@ -260,27 +551,27 @@ def registro():
 
 @app.route('/dashboard')
 def dashboard():
-    if 'rol' in session and session['rol'] == 'administrador':
+    if session.get('rol') in RECORD_VIEW_ROLES:
         conn = get_db()
         cursor = conn.cursor(dictionary=True)
 
-        cursor.execute("SELECT COUNT(*) AS total FROM alumno WHERE EstadoAlum = 'Aprobado'")
+        cursor.execute("SELECT COUNT(*) AS total FROM alumno WHERE Archivado = 0 AND EstadoAlum = 'Aprobado'")
         resultado = cursor.fetchone()
 
         total_matriculados = resultado['total'] if resultado else 0
 
-        cursor.execute("SELECT COUNT(*) AS total_rev FROM alumno WHERE EstadoAlum = 'En revisión'")
+        cursor.execute("SELECT COUNT(*) AS total_rev FROM alumno WHERE Archivado = 0 AND EstadoAlum = 'En revisión'")
         res_revision = cursor.fetchone()
         total_revision = res_revision['total_rev'] if res_revision else 0
 
-        cursor.execute("SELECT NomAlum, ApeAlum, CedAlum, FecNacAlum, NumTelAlum FROM alumno WHERE EstadoAlum = 'Aprobado'")
+        cursor.execute("SELECT NomAlum, ApeAlum, CedAlum, FecNacAlum, NumTelAlum FROM alumno WHERE Archivado = 0 AND EstadoAlum = 'Aprobado'")
         alumnos = cursor.fetchall()
 
-        cursor.execute("SELECT COUNT(*) AS total_p FROM alumno WHERE EstadoAlum = 'Pendiente'")
+        cursor.execute("SELECT COUNT(*) AS total_p FROM alumno WHERE Archivado = 0 AND EstadoAlum = 'Pendiente'")
         res_pendientes = cursor.fetchone()
         total_pendientes = res_pendientes['total_p'] if res_pendientes else 0
 
-        cursor.execute("SELECT COUNT(*) AS total_den FROM alumno WHERE EstadoAlum = 'Denegado'")
+        cursor.execute("SELECT COUNT(*) AS total_den FROM alumno WHERE Archivado = 0 AND EstadoAlum = 'Denegado'")
         res_denegados = cursor.fetchone()
         total_denegados = res_denegados['total_den'] if res_denegados else 0
 
@@ -294,28 +585,28 @@ def dashboard():
 @app.route('/pre_registros')
 def pre_registros():
 
-    if 'rol' in session and session['rol'] == 'administrador':
+    if session.get('rol') in RECORD_VIEW_ROLES:
         conn = get_db()
         cursor = conn.cursor(dictionary=True)
 
-        cursor.execute("SELECT COUNT(*) AS total_p FROM alumno WHERE EstadoAlum = 'Pendiente'")
+        cursor.execute("SELECT COUNT(*) AS total_p FROM alumno WHERE Archivado = 0 AND EstadoAlum = 'Pendiente'")
         conteo = cursor.fetchone()
         total_pendientes = conteo['total_p'] if conteo else 0
 
-        cursor.execute("SELECT * FROM alumno WHERE EstadoAlum = 'Pendiente'")
+        cursor.execute("SELECT * FROM alumno WHERE Archivado = 0 AND EstadoAlum = 'Pendiente'")
         alumnos_pendientes = cursor.fetchall()
 
-        cursor.execute("SELECT COUNT(*) AS total FROM alumno WHERE EstadoAlum = 'Aprobado'")
+        cursor.execute("SELECT COUNT(*) AS total FROM alumno WHERE Archivado = 0 AND EstadoAlum = 'Aprobado'")
         resultado = cursor.fetchone()
 
         total_matriculados = resultado['total'] if resultado else 0
 
-        cursor.execute("SELECT COUNT(*) AS total_rev FROM alumno WHERE EstadoAlum = 'En revisión'")
+        cursor.execute("SELECT COUNT(*) AS total_rev FROM alumno WHERE Archivado = 0 AND EstadoAlum = 'En revisión'")
         res_revision = cursor.fetchone()
         total_revision = res_revision['total_rev'] if res_revision else 0
 
         
-        cursor.execute("SELECT COUNT(*) AS total_den FROM alumno WHERE EstadoAlum = 'Denegado'")
+        cursor.execute("SELECT COUNT(*) AS total_den FROM alumno WHERE Archivado = 0 AND EstadoAlum = 'Denegado'")
         res_denegados = cursor.fetchone()
         total_denegados = res_denegados['total_den'] if res_denegados else 0
 
@@ -328,8 +619,9 @@ def pre_registros():
 
 @app.route('/preinscripcion/en_revision/<cedula>', methods=['POST'])
 def en_revision_preinscripcion(cedula):
-    if session.get('rol') != 'administrador':
-        return redirect(url_for('login'))
+    access_denied = _require_preinscription_management()
+    if access_denied is not None:
+        return access_denied
 
     try:
         cita = datetime.strptime(
@@ -353,8 +645,9 @@ def en_revision_preinscripcion(cedula):
     return redirect(url_for('pre_registros'))
 
 def _actualizar_estado_revision(cedula, estado, mensaje, categoria):
-    if session.get('rol') != 'administrador':
-        return redirect(url_for('login'))
+    access_denied = _require_preinscription_management()
+    if access_denied is not None:
+        return access_denied
 
     actualizado = update_review_status(get_db, cedula, estado)
 
@@ -374,8 +667,9 @@ def denegar_revision(cedula):
 
 @app.route('/revision/notificacion-whatsapp/<cedula>', methods=['POST'])
 def marcar_notificado_whatsapp(cedula):
-    if session.get('rol') != 'administrador':
-        return redirect(url_for('login'))
+    access_denied = _require_preinscription_management()
+    if access_denied is not None:
+        return access_denied
 
     fecha_notificacion = datetime.now()
     actualizado = mark_whatsapp_notified(get_db, cedula, fecha_notificacion)
@@ -390,29 +684,74 @@ def marcar_notificado_whatsapp(cedula):
         flash('No se pudo confirmar: el expediente debe estar en revisión, tener cita y autorización de WhatsApp.', 'warning')
     return redirect(url_for('en_revision'))
 
+@app.route('/admin/alumnos/<cedula>/archivar', methods=['POST'])
+def archivar_alumno(cedula):
+    access_denied = _require_preinscription_management()
+    if access_denied is not None:
+        return access_denied
+
+    actualizado = set_student_archived(get_db, cedula, True)
+    if actualizado:
+        flash(f'Expediente {cedula} archivado. Puedes restaurarlo desde Archivados.', 'success')
+    else:
+        flash('El expediente no existe o ya estaba archivado.', 'warning')
+    return redirect(url_for('archivados'))
+
+@app.route('/admin/alumnos/<cedula>/restaurar', methods=['POST'])
+def restaurar_alumno(cedula):
+    access_denied = _require_preinscription_management()
+    if access_denied is not None:
+        return access_denied
+
+    actualizado = set_student_archived(get_db, cedula, False)
+    if actualizado:
+        flash(f'Expediente {cedula} restaurado a las listas activas.', 'success')
+    else:
+        flash('El expediente no existe o no está archivado.', 'warning')
+    return redirect(url_for('archivados'))
+
+@app.route('/archivados')
+def archivados():
+    if session.get('rol') not in RECORD_VIEW_ROLES:
+        return redirect(url_for('login'))
+
+    conn = get_db()
+    cursor = conn.cursor(dictionary=True)
+    try:
+        cursor.execute(
+            """SELECT * FROM alumno
+               WHERE Archivado = 1
+               ORDER BY ApeAlum, NomAlum"""
+        )
+        alumnos_archivados = cursor.fetchall()
+    finally:
+        cursor.close()
+        conn.close()
+    return render_template('archivados.html', alumnos=alumnos_archivados)
+
 @app.route('/en_revision')
 def en_revision():
-    if 'rol' in session and session['rol'] == 'administrador':
+    if session.get('rol') in RECORD_VIEW_ROLES:
         conn = get_db()
         cursor = conn.cursor(dictionary=True)
 
-        cursor.execute("SELECT * FROM alumno WHERE EstadoAlum = 'En Revisión'")
+        cursor.execute("SELECT * FROM alumno WHERE Archivado = 0 AND EstadoAlum = 'En Revisión'")
         alumnos_en_revision = cursor.fetchall()
 
-        cursor.execute("SELECT COUNT(*) AS total_rev FROM alumno WHERE EstadoAlum = 'En revisión'")
+        cursor.execute("SELECT COUNT(*) AS total_rev FROM alumno WHERE Archivado = 0 AND EstadoAlum = 'En revisión'")
         res_revision = cursor.fetchone()
         total_revision = res_revision['total_rev'] if res_revision else 0
 
-        cursor.execute("SELECT COUNT(*) AS total_p FROM alumno WHERE EstadoAlum = 'Pendiente'")
+        cursor.execute("SELECT COUNT(*) AS total_p FROM alumno WHERE Archivado = 0 AND EstadoAlum = 'Pendiente'")
         conteo = cursor.fetchone()
         total_pendientes = conteo['total_p'] if conteo else 0
 
-        cursor.execute("SELECT COUNT(*) AS total FROM alumno WHERE EstadoAlum = 'Aprobado'")
+        cursor.execute("SELECT COUNT(*) AS total FROM alumno WHERE Archivado = 0 AND EstadoAlum = 'Aprobado'")
         resultado = cursor.fetchone()
 
         total_matriculados = resultado['total'] if resultado else 0     
 
-        cursor.execute("SELECT COUNT(*) AS total_den FROM alumno WHERE EstadoAlum = 'Denegado'")   
+        cursor.execute("SELECT COUNT(*) AS total_den FROM alumno WHERE Archivado = 0 AND EstadoAlum = 'Denegado'")   
         res_denegados = cursor.fetchone()
         total_denegados = res_denegados['total_den'] if res_denegados else 0
 
@@ -426,27 +765,27 @@ def en_revision():
 
 @app.route('/denegados')
 def denegados():
-    if 'rol' in session and session['rol'] == 'administrador':
+    if session.get('rol') in RECORD_VIEW_ROLES:
         conn = get_db()
         cursor = conn.cursor(dictionary=True)
 
-        cursor.execute("SELECT * FROM alumno WHERE EstadoAlum = 'Denegado'")
+        cursor.execute("SELECT * FROM alumno WHERE Archivado = 0 AND EstadoAlum = 'Denegado'")
         alumnos_denegados = cursor.fetchall()
 
-        cursor.execute("SELECT COUNT(*) AS total_den FROM alumno WHERE EstadoAlum = 'Denegado'")
+        cursor.execute("SELECT COUNT(*) AS total_den FROM alumno WHERE Archivado = 0 AND EstadoAlum = 'Denegado'")
         res_denegados = cursor.fetchone()
         total_denegados = res_denegados['total_den'] if res_denegados else 0
 
-        cursor.execute("SELECT COUNT(*) AS total_p FROM alumno WHERE EstadoAlum = 'Pendiente'")
+        cursor.execute("SELECT COUNT(*) AS total_p FROM alumno WHERE Archivado = 0 AND EstadoAlum = 'Pendiente'")
         conteo = cursor.fetchone()
         total_pendientes = conteo['total_p'] if conteo else 0
 
-        cursor.execute("SELECT COUNT(*) AS total FROM alumno WHERE EstadoAlum = 'Aprobado'")
+        cursor.execute("SELECT COUNT(*) AS total FROM alumno WHERE Archivado = 0 AND EstadoAlum = 'Aprobado'")
         resultado = cursor.fetchone()
 
         total_matriculados = resultado['total'] if resultado else 0        
 
-        cursor.execute("SELECT COUNT(*) AS total_rev FROM alumno WHERE EstadoAlum = 'En revisión'")
+        cursor.execute("SELECT COUNT(*) AS total_rev FROM alumno WHERE Archivado = 0 AND EstadoAlum = 'En revisión'")
         res_revision = cursor.fetchone()
         total_revision = res_revision['total_rev'] if res_revision else 0
         cursor.close()
@@ -456,7 +795,7 @@ def denegados():
 
 @app.route('/admin/alumnos/<cedula>/documentos')
 def documentos_alumno(cedula):
-    if session.get('rol') != 'administrador':
+    if session.get('rol') not in RECORD_VIEW_ROLES:
         return redirect(url_for('login'))
 
     conn = get_db()
@@ -507,6 +846,7 @@ def documentos_alumno(cedula):
         'pre_registros': 'pre_registros',
         'en_revision': 'en_revision',
         'denegados': 'denegados',
+        'archivados': 'archivados',
     }
     return_endpoint = return_endpoints.get(request.args.get('volver'), 'dashboard')
     return render_template(
@@ -518,7 +858,7 @@ def documentos_alumno(cedula):
 
 @app.route('/admin/alumnos/<cedula>/documentos/<tipo>')
 def ver_documento_alumno(cedula, tipo):
-    if session.get('rol') != 'administrador':
+    if session.get('rol') not in RECORD_VIEW_ROLES:
         return redirect(url_for('login'))
     if tipo not in DOCUMENT_FIELDS:
         abort(404)
@@ -565,38 +905,40 @@ def ver_documento_alumno(cedula, tipo):
 
 @app.route('/generar_pdf')
 def generar_pdf():
-    if 'rol' in session and session['rol'] == 'administrador':
-        buffer = io.BytesIO()
-        p = canvas.Canvas(buffer, pagesize=letter)
-        
-        p.drawString(100, 750, "REPÚBLICA BOLIVARIANA DE VENEZUELA")
-        p.drawString(100, 735, "CENTRO DE ATENCIÓN INTEGRAL DE DEFICIENCIAS VISUALES ANZOÁTEGUI (CAIDVA)")
-        p.drawString(100, 710, "REPORTE OFICIAL DE MATRÍCULA Y ESTUDIANTES")
-        
-        conn = get_db()
-        cursor = conn.cursor(dictionary=True)
-        cursor.execute("SELECT * FROM alumno")
-        alumnos = cursor.fetchall()
-        cursor.close()
-        conn.close()
-        
-        y = 670
-        for alum in alumnos:
-            p.drawString(100, y, f"Cédula: {alum['CedAlum']} - Grado/Línea: {alum['GradoConAlum']} - Tel: {alum['NumTelAlum']}")
-            y -= 25
-            if y < 50:
-                p.showPage()
-                y = 750
-                
-        p.save()
-        buffer.seek(0)
-        return send_file(buffer, as_attachment=True, download_name="reporte_caidva.pdf", mimetype='application/pdf')
-    return redirect(url_for('login'))
+    access_denied = _require_preinscription_management()
+    if access_denied is not None:
+        return access_denied
+
+    buffer = io.BytesIO()
+    p = canvas.Canvas(buffer, pagesize=letter)
+    
+    p.drawString(100, 750, "REPÚBLICA BOLIVARIANA DE VENEZUELA")
+    p.drawString(100, 735, "CENTRO DE ATENCIÓN INTEGRAL DE DEFICIENCIAS VISUALES ANZOÁTEGUI (CAIDVA)")
+    p.drawString(100, 710, "REPORTE OFICIAL DE MATRÍCULA Y ESTUDIANTES")
+    
+    conn = get_db()
+    cursor = conn.cursor(dictionary=True)
+    cursor.execute("SELECT * FROM alumno WHERE Archivado = 0")
+    alumnos = cursor.fetchall()
+    cursor.close()
+    conn.close()
+    
+    y = 670
+    for alum in alumnos:
+        p.drawString(100, y, f"Cédula: {alum['CedAlum']} - Grado/Línea: {alum['GradoConAlum']} - Tel: {alum['NumTelAlum']}")
+        y -= 25
+        if y < 50:
+            p.showPage()
+            y = 750
+            
+    p.save()
+    buffer.seek(0)
+    return send_file(buffer, as_attachment=True, download_name="reporte_caidva.pdf", mimetype='application/pdf')
 
 @app.route('/logout')
 def logout():
     session.clear()
-    flash('Sesión cerrada exitosamente.', 'success')    
+    flash('La sesión se cerró correctamente.', 'success')
     return redirect(url_for('login'))
 
 if __name__ == '__main__':

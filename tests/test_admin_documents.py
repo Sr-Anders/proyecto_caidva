@@ -58,6 +58,10 @@ class AdminDocumentTests(unittest.TestCase):
         with self.client.session_transaction() as admin_session:
             admin_session['rol'] = 'administrador'
 
+    def login_as_employee(self):
+        with self.client.session_transaction() as employee_session:
+            employee_session['rol'] = 'empleado'
+
     def test_document_views_redirect_non_admins_without_querying_database(self):
         with patch.object(app_module, 'get_db', side_effect=AssertionError('Database must not be queried')):
             response = self.client.get('/admin/alumnos/V-123/documentos')
@@ -138,12 +142,57 @@ class AdminDocumentTests(unittest.TestCase):
         page = response.get_data(as_text=True)
         self.assertEqual(response.status_code, 200)
         self.assertIn('Foto reciente del alumno', page)
-        self.assertIn('Copia del informe Oftalmológico', page)
+        self.assertIn('Copia del informe oftalmológico', page)
         self.assertIn('/admin/alumnos/V-123/documentos/foto_alumno', page)
         self.assertIn('/admin/alumnos/V-123/documentos/informe_oftalmologico', page)
         self.assertIn('href="/pre_registros"', page)
         self.assertEqual(legacy_response.status_code, 200)
         self.assertEqual(legacy_body, b'report-content')
+
+    def test_employee_can_view_student_documents(self):
+        with tempfile.TemporaryDirectory() as upload_folder:
+            self.login_as_employee()
+            app_module.app.config['UPLOAD_FOLDER'] = upload_folder
+            photo_path = Path(upload_folder) / 'photo.jpg'
+            photo_path.write_bytes(b'photo-content')
+            student = {
+                'CedAlum': 'V-123',
+                'NomAlum': 'Ana',
+                'ApeAlum': 'Pérez',
+                'InfMedAlum': None,
+            }
+            documents = [{
+                'TipoDocumento': 'foto_alumno',
+                'RutaDocumento': str(photo_path),
+            }]
+
+            with patch.object(
+                app_module,
+                'get_db',
+                return_value=FakeDocumentConnection(student=student, documents=documents),
+            ):
+                page_response = self.client.get('/admin/alumnos/V-123/documentos')
+
+            with patch.object(
+                app_module,
+                'get_db',
+                return_value=FakeDocumentConnection(
+                    requested_document={
+                        'InfMedAlum': None,
+                        'RutaDocumento': str(photo_path),
+                    }
+                ),
+            ):
+                file_response = self.client.get(
+                    '/admin/alumnos/V-123/documentos/foto_alumno'
+                )
+            file_body = file_response.get_data()
+            file_response.close()
+
+        self.assertEqual(page_response.status_code, 200)
+        self.assertIn('Foto reciente del alumno', page_response.get_data(as_text=True))
+        self.assertEqual(file_response.status_code, 200)
+        self.assertEqual(file_body, b'photo-content')
 
     def test_admin_cannot_view_a_file_outside_allowed_upload_folders(self):
         with tempfile.TemporaryDirectory() as upload_folder, tempfile.TemporaryDirectory() as outside_folder:

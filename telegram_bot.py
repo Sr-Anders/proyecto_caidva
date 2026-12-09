@@ -139,7 +139,7 @@ class TelegramBot:
 
     def _get_student(self, cedula):
         return self._db_fetchone(
-            'SELECT * FROM alumno WHERE CedAlum = %s',
+            'SELECT * FROM alumno WHERE CedAlum = %s AND Archivado = 0',
             (cedula,)
         )
 
@@ -271,8 +271,8 @@ class TelegramBot:
             'foto_alumno': 'Foto reciente del alumno',
             'cedula_alumno': 'Cédula de Identidad del alumno',
             'partida_nacimiento': 'Partida de Nacimiento',
-            'informe_oftalmologico': 'Informe Oftalmológico',
-            'carnet_discapacidad': 'Carnet de Discapacidad',
+            'informe_oftalmologico': 'Informe oftalmológico',
+            'carnet_discapacidad': 'Carné de discapacidad',
             'foto_representante': 'Foto reciente del representante',
             'cedula_representante': 'Cédula de Identidad del representante',
             'autorizacion_consejo': 'Autorización del Consejo de Protección',
@@ -293,11 +293,13 @@ class TelegramBot:
             cursor = conn.cursor(dictionary=True)
             try:
                 cursor.execute(
-                    """SELECT CedAlum, ChatId
-                       FROM telegram_preinscripciones
-                       WHERE EstadoEnvio = 'Pendiente'
-                         AND ProximoIntento <= NOW()
-                       ORDER BY CreadoEn
+                    """SELECT t.CedAlum, t.ChatId
+                       FROM telegram_preinscripciones AS t
+                       INNER JOIN alumno AS a ON a.CedAlum = t.CedAlum
+                       WHERE t.EstadoEnvio = 'Pendiente'
+                         AND t.ProximoIntento <= NOW()
+                         AND a.Archivado = 0
+                       ORDER BY t.CreadoEn
                        LIMIT 10"""
                 )
                 pending = cursor.fetchall()
@@ -403,7 +405,10 @@ class TelegramBot:
                 'sendMessage',
                 {
                     'chat_id': chat_id,
-                    'text': 'Formato no válido. Responde con fecha y hora como 2026-12-15 10:30.',
+                    'text': (
+                        'Formato no válido. Responde con la fecha y la hora en este formato: '
+                        'AAAA-MM-DD HH:MM (por ejemplo, 2026-12-15 10:30).'
+                    ),
                 }
             )
             return True

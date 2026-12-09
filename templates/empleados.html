@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html class="h-full bg-slate-50 text-slate-800" lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta content="width=device-width, initial-scale=1.0" name="viewport">
+  <title>Empleados - CAIDVA Anzoátegui</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/output.min.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='fonts/inter.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='icons/material-symbols.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/page-transitions.css') }}">
+  <style>
+    body {
+      font-family: 'Inter', sans-serif;
+    }
+
+    .material-symbols-outlined {
+      font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+    }
+  </style>
+</head>
+
+<body class="min-h-screen bg-slate-50 text-slate-800 flex flex-col md:flex-row w-full overflow-x-hidden antialiased">
+  <div class="fixed inset-0 bg-slate-900/40 z-30 md:hidden transition-opacity hidden" id="mobile-backdrop" onclick="toggleSidebarMobile()"></div>
+
+  <aside class="w-64 shrink-0 bg-white border-r border-slate-200 flex flex-col z-40 fixed md:sticky top-0 h-screen transition-transform duration-300 ease-in-out md:translate-x-0 -translate-x-full" id="sidebar">
+    <div class="h-16 px-5 border-b border-slate-200 flex items-center justify-between shrink-0">
+      <a class="flex items-center gap-3 overflow-hidden" href="{{ url_for('dashboard') }}">
+        <img src="{{ url_for('static', filename='img/caidva-logo.png') }}" alt="" aria-hidden="true" class="w-10 h-10 rounded-xl object-contain shrink-0">
+        <span class="font-bold text-slate-900 tracking-tight text-base">CAIDVA Anzoátegui</span>
+      </a>
+      <button aria-label="Cerrar menú móvil" class="md:hidden text-slate-500 hover:text-slate-800 p-1.5 rounded-lg hover:bg-slate-100" onclick="toggleSidebarMobile()" type="button">
+        <span class="material-symbols-outlined text-[20px]">close</span>
+      </button>
+    </div>
+
+    <nav aria-label="Navegación administrativa" class="flex-1 overflow-y-auto p-4 space-y-1.5">
+      <a class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-slate-600 hover:text-slate-900 hover:bg-slate-100 font-medium text-sm transition-colors group" href="{{ url_for('dashboard') }}">
+        <span class="material-symbols-outlined text-[22px] text-slate-400 group-hover:text-slate-600">groups</span>
+        <span class="truncate">Matriculados</span>
+      </a>
+      <a class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-slate-600 hover:text-slate-900 hover:bg-slate-100 font-medium text-sm transition-colors group" href="{{ url_for('pre_registros') }}">
+        <span class="material-symbols-outlined text-[22px] text-slate-400 group-hover:text-slate-600">pending_actions</span>
+        <span class="truncate">Pre-Registros</span>
+      </a>
+      <a class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-slate-600 hover:text-slate-900 hover:bg-slate-100 font-medium text-sm transition-colors group" href="{{ url_for('en_revision') }}">
+        <span class="material-symbols-outlined text-[22px] text-slate-400 group-hover:text-slate-600">hourglass_top</span>
+        <span class="truncate">En revisión</span>
+      </a>
+      <a class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-slate-600 hover:text-slate-900 hover:bg-slate-100 font-medium text-sm transition-colors group" href="{{ url_for('denegados') }}">
+        <span class="material-symbols-outlined text-[22px] text-slate-400 group-hover:text-slate-600">block</span>
+        <span class="truncate">Denegados</span>
+      </a>
+      <a class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-slate-600 hover:text-slate-900 hover:bg-slate-100 font-medium text-sm transition-colors group" href="{{ url_for('archivados') }}">
+        <span class="material-symbols-outlined text-[22px] text-slate-400 group-hover:text-slate-600">archive</span>
+        <span class="truncate">Archivados</span>
+      </a>
+      <a aria-current="page" class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl bg-blue-50 text-blue-700 font-semibold text-sm transition-all" href="{{ url_for('administrar_empleados') }}">
+        <span class="material-symbols-outlined text-[22px] text-blue-700">manage_accounts</span>
+        <span class="truncate">Empleados</span>
+      </a>
+    </nav>
+
+    <div class="p-4 border-t border-slate-200 bg-slate-50/80 shrink-0">
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-full bg-slate-900 text-white text-xs font-semibold flex items-center justify-center shrink-0 shadow-sm">{{ session.get('correo', 'U')[:1]|upper }}</div>
+        <div class="min-w-0 flex-1">
+          <p class="font-bold text-slate-900 text-xs truncate">{{ session.get('correo', 'Usuario') }}</p>
+          <p class="text-slate-500 text-[11px] truncate">Administrador</p>
+        </div>
+        <a href="{{ url_for('logout') }}" class="text-slate-400 hover:text-rose-600 p-1 rounded-md hover:bg-white transition-colors" aria-label="Cerrar sesión">
+          <span class="material-symbols-outlined text-[18px]">logout</span>
+        </a>
+      </div>
+    </div>
+  </aside>
+
+  <div class="flex-1 flex flex-col min-w-0 w-full min-h-screen">
+    <header class="sticky top-0 z-20 bg-white border-b border-slate-200 shadow-sm">
+      <div class="px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-3">
+        <div class="flex items-center gap-3 min-w-0">
+          <button aria-label="Abrir menú de navegación" class="text-slate-600 hover:text-slate-900 p-2 rounded-xl hover:bg-slate-100 border border-slate-200 transition-colors flex items-center justify-center md:hidden" onclick="toggleSidebarMobile()" type="button">
+            <span class="material-symbols-outlined text-[22px]">menu</span>
+          </button>
+          <div class="flex items-center gap-2 text-xs sm:text-sm text-slate-500 font-medium truncate">
+            <span class="text-slate-900 font-bold tracking-tight">CAIDVA</span>
+            <span class="text-slate-300">/</span>
+            <span class="text-slate-600 truncate">Administración de empleados</span>
+          </div>
+        </div>
+        <span class="inline-flex items-center gap-2 rounded-full border border-blue-200 bg-blue-50 px-3 py-1.5 text-xs font-semibold text-blue-700">
+          <span class="material-symbols-outlined text-[16px]" aria-hidden="true">admin_panel_settings</span>
+          Acceso de administrador
+        </span>
+      </div>
+    </header>
+
+    <main class="flex-1 p-4 md:p-6 lg:p-8 space-y-6 max-w-7xl mx-auto w-full">
+      <section class="bg-white p-5 md:p-6 rounded-2xl border border-slate-200 shadow-sm">
+        <p class="text-xs font-semibold uppercase tracking-wider text-blue-700">Cuentas del sistema</p>
+        <h1 class="mt-1 text-xl sm:text-2xl font-bold tracking-tight text-slate-900">Administrar empleados</h1>
+        <p class="mt-2 text-sm text-slate-600">Crea cuentas de consulta para el personal. El rol Empleado se asigna automáticamente.</p>
+      </section>
+
+      {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+          <div class="space-y-2" role="status" aria-live="polite">
+            {% for category, message in messages %}
+              <p class="rounded-xl border px-4 py-3 text-sm font-medium {% if category == 'success' %}border-emerald-200 bg-emerald-50 text-emerald-800{% elif category == 'warning' %}border-amber-200 bg-amber-50 text-amber-800{% else %}border-slate-200 bg-white text-slate-700{% endif %}">{{ message }}</p>
+            {% endfor %}
+          </div>
+        {% endif %}
+      {% endwith %}
+
+      <section class="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)] gap-6 items-start">
+        <div class="rounded-2xl border border-slate-200 bg-white p-5 sm:p-6 shadow-sm">
+          <div class="mb-5 flex items-center gap-3">
+            <div class="flex h-10 w-10 items-center justify-center rounded-xl bg-blue-50 text-blue-600">
+              <span class="material-symbols-outlined" aria-hidden="true">person_add</span>
+            </div>
+            <div>
+              <h2 class="font-bold text-slate-900">Crear cuenta de empleado</h2>
+              <p class="text-xs text-slate-500">Todos los campos son obligatorios.</p>
+            </div>
+          </div>
+
+          <form action="{{ url_for('administrar_empleados') }}" method="POST" class="space-y-4">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <div>
+              <label for="nombre" class="mb-1.5 block text-sm font-semibold text-slate-700">Nombre</label>
+              <input class="w-full rounded-xl border border-slate-300 bg-slate-50 px-3.5 py-2.5 text-sm text-slate-900 focus:border-blue-600 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-600/20" id="nombre" name="nombre" maxlength="100" autocomplete="name" required>
+            </div>
+            <div>
+              <label for="correo" class="mb-1.5 block text-sm font-semibold text-slate-700">Correo electrónico</label>
+              <input class="w-full rounded-xl border border-slate-300 bg-slate-50 px-3.5 py-2.5 text-sm text-slate-900 focus:border-blue-600 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-600/20" id="correo" name="correo" type="email" maxlength="100" autocomplete="email" required>
+            </div>
+            <div>
+              <label for="password" class="mb-1.5 block text-sm font-semibold text-slate-700">Contraseña inicial</label>
+              <input class="w-full rounded-xl border border-slate-300 bg-slate-50 px-3.5 py-2.5 text-sm text-slate-900 focus:border-blue-600 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-600/20" id="password" name="password" type="password" minlength="12" maxlength="128" autocomplete="new-password" required>
+              <p class="mt-1 text-xs text-slate-500">Debe tener entre 12 y 128 caracteres.</p>
+            </div>
+            <div>
+              <label for="confirmar_password" class="mb-1.5 block text-sm font-semibold text-slate-700">Confirmar contraseña</label>
+              <input class="w-full rounded-xl border border-slate-300 bg-slate-50 px-3.5 py-2.5 text-sm text-slate-900 focus:border-blue-600 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-600/20" id="confirmar_password" name="confirmar_password" type="password" minlength="12" maxlength="128" autocomplete="new-password" required>
+            </div>
+            <div class="rounded-xl border border-blue-100 bg-blue-50 px-3.5 py-3 text-sm text-blue-800">
+              <span class="font-semibold">Rol asignado:</span> Empleado. Puede consultar expedientes y documentos, pero no modificar estados ni administrar cuentas.
+            </div>
+            <button class="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-600 focus:ring-offset-2" type="submit">
+              <span class="material-symbols-outlined text-[18px]" aria-hidden="true">person_add</span>
+              Crear empleado
+            </button>
+          </form>
+        </div>
+
+        <div class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+          <div class="flex items-center justify-between gap-3 border-b border-slate-200 p-5">
+            <div>
+              <h2 class="text-lg font-bold text-slate-900">Cuentas de empleados</h2>
+              <p class="mt-1 text-xs text-slate-500">{{ empleados|length }} cuenta{{ 's' if empleados|length != 1 else '' }}</p>
+            </div>
+            <span class="material-symbols-outlined text-blue-600" aria-hidden="true">manage_accounts</span>
+          </div>
+
+          <div class="overflow-x-auto">
+            <table class="min-w-full text-left text-sm text-slate-700">
+              <thead class="bg-slate-50 text-xs uppercase tracking-wider text-slate-500">
+                <tr>
+                  <th class="px-4 py-3.5" scope="col">Empleado</th>
+                  <th class="px-4 py-3.5" scope="col">Estado</th>
+                  <th class="px-4 py-3.5 text-center" scope="col">Acción</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-100">
+                {% for empleado in empleados %}
+                  <tr class="hover:bg-slate-50/80">
+                    <td class="px-4 py-4">
+                      <p class="font-semibold text-slate-800">{{ empleado.nombre }}</p>
+                      <p class="mt-0.5 text-xs text-slate-500">{{ empleado.correo }}</p>
+                    </td>
+                    <td class="px-4 py-4">
+                      {% if empleado.activo %}
+                        <span class="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700">
+                          <span class="h-1.5 w-1.5 rounded-full bg-emerald-500"></span>
+                          Activo
+                        </span>
+                      {% else %}
+                        <span class="inline-flex items-center gap-1.5 rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-600">
+                          <span class="h-1.5 w-1.5 rounded-full bg-slate-400"></span>
+                          Inactivo
+                        </span>
+                      {% endif %}
+                    </td>
+                    <td class="px-4 py-4 text-center">
+                      {% if empleado.activo %}
+                        <form action="{{ url_for('desactivar_empleado', employee_id=empleado.id) }}" method="POST" onsubmit="return confirm('¿Desactivar esta cuenta? El empleado ya no podrá iniciar sesión.');">
+                          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                          <button class="inline-flex min-h-9 items-center justify-center gap-1.5 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-700 transition-colors hover:bg-rose-100" type="submit">
+                            <span class="material-symbols-outlined text-[16px]" aria-hidden="true">person_off</span>
+                            Desactivar
+                          </button>
+                        </form>
+                      {% else %}
+                        <form action="{{ url_for('activar_empleado', employee_id=empleado.id) }}" method="POST" onsubmit="return confirm('¿Activar esta cuenta de empleado?');">
+                          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                          <button class="inline-flex min-h-9 items-center justify-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-700 transition-colors hover:bg-emerald-100" type="submit">
+                            <span class="material-symbols-outlined text-[16px]" aria-hidden="true">person_check</span>
+                            Activar
+                          </button>
+                        </form>
+                      {% endif %}
+                    </td>
+                  </tr>
+                {% else %}
+                  <tr>
+                    <td class="px-4 py-10 text-center" colspan="3">
+                      <div class="mx-auto mb-3 flex h-11 w-11 items-center justify-center rounded-full bg-slate-100 text-slate-400">
+                        <span class="material-symbols-outlined" aria-hidden="true">group_off</span>
+                      </div>
+                      <p class="text-sm font-semibold text-slate-800">Todavía no hay empleados</p>
+                      <p class="mt-1 text-xs text-slate-500">Las cuentas creadas aparecerán aquí.</p>
+                    </td>
+                  </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="mt-auto border-t border-slate-200 bg-white py-4 px-4 sm:px-6 lg:px-8">
+      <div class="max-w-7xl mx-auto flex flex-col md:flex-row items-center justify-between gap-3 text-xs text-slate-500">
+        <p>Las contraseñas se almacenan protegidas y las cuentas inactivas no pueden iniciar sesión.</p>
+        <span class="text-slate-400 shrink-0">© 2025 CAIDVA Anzoátegui</span>
+      </div>
+    </footer>
+  </div>
+
+  <script>
+    function toggleSidebarMobile() {
+      const sidebar = document.getElementById('sidebar');
+      const backdrop = document.getElementById('mobile-backdrop');
+      if (!sidebar) return;
+
+      const isClosed = sidebar.classList.contains('-translate-x-full');
+      sidebar.classList.toggle('-translate-x-full', !isClosed);
+      if (backdrop) backdrop.classList.toggle('hidden', !isClosed);
+    }
+  </script>
+</body>
+</html>

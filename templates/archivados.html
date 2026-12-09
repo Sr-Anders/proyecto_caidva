@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html class="h-full bg-slate-50 text-slate-800" lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta content="width=device-width, initial-scale=1.0" name="viewport">
+  <title>Expedientes archivados - CAIDVA Anzoátegui</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/output.min.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='fonts/inter.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='icons/material-symbols.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/page-transitions.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/review-actions.css') }}">
+  <style>
+    body {
+      font-family: 'Inter', sans-serif;
+    }
+
+    .material-symbols-outlined {
+      font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+    }
+  </style>
+</head>
+
+<body class="min-h-screen bg-slate-50 text-slate-800 flex flex-col md:flex-row w-full overflow-x-hidden antialiased">
+  <div class="fixed inset-0 bg-slate-900/40 z-30 md:hidden transition-opacity hidden" id="mobile-backdrop" onclick="toggleSidebarMobile()"></div>
+
+  <aside class="w-64 shrink-0 bg-white border-r border-slate-200 flex flex-col z-40 fixed md:sticky top-0 h-screen transition-transform duration-300 ease-in-out md:translate-x-0 -translate-x-full" id="sidebar">
+    <div class="h-16 px-5 border-b border-slate-200 flex items-center justify-between shrink-0">
+      <a class="flex items-center gap-3 overflow-hidden" href="{{ url_for('dashboard') }}">
+        <img src="{{ url_for('static', filename='img/caidva-logo.png') }}" alt="" aria-hidden="true" class="w-10 h-10 rounded-xl object-contain shrink-0">
+        <span class="font-bold text-slate-900 tracking-tight text-base">CAIDVA Anzoátegui</span>
+      </a>
+      <button aria-label="Cerrar menú móvil" class="md:hidden text-slate-500 hover:text-slate-800 p-1.5 rounded-lg hover:bg-slate-100" onclick="toggleSidebarMobile()" type="button">
+        <span class="material-symbols-outlined text-[20px]">close</span>
+      </button>
+    </div>
+
+    <nav aria-label="Navegación administrativa" class="flex-1 overflow-y-auto p-4 space-y-1.5">
+      <a class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-slate-600 hover:text-slate-900 hover:bg-slate-100 font-medium text-sm transition-colors group" href="{{ url_for('dashboard') }}">
+        <span class="material-symbols-outlined text-[22px] text-slate-400 group-hover:text-slate-600">groups</span>
+        <span class="truncate">Matriculados</span>
+      </a>
+      <a class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-slate-600 hover:text-slate-900 hover:bg-slate-100 font-medium text-sm transition-colors group" href="{{ url_for('pre_registros') }}">
+        <span class="material-symbols-outlined text-[22px] text-slate-400 group-hover:text-slate-600">pending_actions</span>
+        <span class="truncate">Pre-Registros</span>
+      </a>
+      <a class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-slate-600 hover:text-slate-900 hover:bg-slate-100 font-medium text-sm transition-colors group" href="{{ url_for('en_revision') }}">
+        <span class="material-symbols-outlined text-[22px] text-slate-400 group-hover:text-slate-600">hourglass_top</span>
+        <span class="truncate">En revisión</span>
+      </a>
+      <a class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-slate-600 hover:text-slate-900 hover:bg-slate-100 font-medium text-sm transition-colors group" href="{{ url_for('denegados') }}">
+        <span class="material-symbols-outlined text-[22px] text-slate-400 group-hover:text-slate-600">block</span>
+        <span class="truncate">Denegados</span>
+      </a>
+      <a aria-current="page" class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl bg-blue-50 text-blue-700 font-semibold text-sm transition-all" href="{{ url_for('archivados') }}">
+        <span class="material-symbols-outlined text-[22px] text-blue-700">archive</span>
+        <span class="truncate">Archivados</span>
+        <span class="ml-auto bg-blue-100 text-blue-700 text-[11px] px-2 py-0.5 rounded-full font-bold">{{ alumnos|length }}</span>
+      </a>
+      {% if session.get('rol') == 'administrador' %}
+        <a class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-slate-600 hover:text-slate-900 hover:bg-slate-100 font-medium text-sm transition-colors group" href="{{ url_for('administrar_empleados') }}">
+          <span class="material-symbols-outlined text-[22px] text-slate-400 group-hover:text-slate-600">manage_accounts</span>
+          <span class="truncate">Empleados</span>
+        </a>
+      {% endif %}
+    </nav>
+
+    <div class="p-4 border-t border-slate-200 bg-slate-50/80 shrink-0">
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-full bg-slate-900 text-white text-xs font-semibold flex items-center justify-center shrink-0 shadow-sm">{{ session.get('correo', 'U')[:1]|upper }}</div>
+        <div class="min-w-0 flex-1">
+          <p class="font-bold text-slate-900 text-xs truncate">{{ session.get('correo', 'Usuario') }}</p>
+          <p class="text-slate-500 text-[11px] truncate">{% if session.get('rol') == 'administrador' %}Administrador{% else %}Empleado{% endif %}</p>
+        </div>
+        <a href="{{ url_for('logout') }}" class="text-slate-400 hover:text-rose-600 p-1 rounded-md hover:bg-white transition-colors" aria-label="Cerrar sesión">
+          <span class="material-symbols-outlined text-[18px]">logout</span>
+        </a>
+      </div>
+    </div>
+  </aside>
+
+  <div class="flex-1 flex flex-col min-w-0 w-full min-h-screen">
+    <header class="sticky top-0 z-20 bg-white border-b border-slate-200 shadow-sm">
+      <div class="px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-3">
+        <div class="flex items-center gap-3 min-w-0">
+          <button aria-label="Abrir menú de navegación" class="text-slate-600 hover:text-slate-900 p-2 rounded-xl hover:bg-slate-100 border border-slate-200 transition-colors flex items-center justify-center md:hidden" onclick="toggleSidebarMobile()" type="button">
+            <span class="material-symbols-outlined text-[22px]">menu</span>
+          </button>
+          <div class="flex items-center gap-2 text-xs sm:text-sm text-slate-500 font-medium truncate">
+            <span class="text-slate-900 font-bold tracking-tight">CAIDVA</span>
+            <span class="text-slate-300">/</span>
+            <span class="text-slate-600 truncate">Expedientes archivados</span>
+          </div>
+        </div>
+        <a class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold text-xs sm:text-sm shadow-sm transition-all focus:ring-2 focus:ring-blue-500 focus:ring-offset-1" href="{{ url_for('dashboard') }}">
+          <span class="material-symbols-outlined text-[18px]">arrow_back</span>
+          <span>Volver al panel</span>
+        </a>
+      </div>
+    </header>
+
+    <main class="flex-1 p-4 md:p-6 lg:p-8 space-y-6 max-w-7xl mx-auto w-full">
+      <section class="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white p-5 md:p-6 rounded-2xl border border-slate-200 shadow-sm">
+        <div class="flex items-start gap-4">
+          <div class="w-12 h-12 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center shrink-0">
+            <span class="material-symbols-outlined text-[26px]" aria-hidden="true">inventory_2</span>
+          </div>
+          <div>
+            <p class="text-xs font-semibold uppercase tracking-wider text-blue-700">Administración de expedientes</p>
+            <h1 class="mt-1 text-xl sm:text-2xl font-bold tracking-tight text-slate-900">Expedientes archivados</h1>
+            <p class="mt-1 text-sm text-slate-600">Consulta los expedientes retirados de las listas activas y restáuralos cuando sea necesario.</p>
+          </div>
+        </div>
+        <div class="flex items-center gap-2 text-xs text-slate-600 bg-slate-50 border border-slate-200 px-3 py-2 rounded-lg shrink-0">
+          <span class="material-symbols-outlined text-[18px] text-blue-600" aria-hidden="true">archive</span>
+          <span>{{ alumnos|length }} expediente{{ 's' if alumnos|length != 1 else '' }} archivado{{ 's' if alumnos|length != 1 else '' }}</span>
+        </div>
+      </section>
+
+      {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+          <div class="space-y-2" role="status" aria-live="polite">
+            {% for category, message in messages %}
+              <p class="rounded-xl border px-4 py-3 text-sm font-medium {% if category == 'success' %}border-emerald-200 bg-emerald-50 text-emerald-800{% elif category == 'warning' %}border-amber-200 bg-amber-50 text-amber-800{% else %}border-slate-200 bg-white text-slate-700{% endif %}">{{ message }}</p>
+            {% endfor %}
+          </div>
+        {% endif %}
+      {% endwith %}
+
+      <section class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-200 p-5">
+          <div>
+            <div class="flex flex-wrap items-center gap-2.5">
+              <h2 class="text-lg font-bold text-slate-900">Lista de expedientes archivados</h2>
+              <span class="rounded-full border border-blue-100 bg-blue-50 px-2.5 py-0.5 text-xs font-bold text-blue-700">{{ alumnos|length }} registros</span>
+            </div>
+            <p class="mt-1 text-xs text-slate-500">Los expedientes se conservan y pueden volver a las listas activas.</p>
+          </div>
+        </div>
+
+        <div class="overflow-x-auto w-full">
+          <table class="min-w-full w-full text-left text-sm text-slate-700 divide-y divide-slate-200 whitespace-nowrap">
+            <thead class="bg-slate-50 text-xs uppercase font-semibold text-slate-500 tracking-wider">
+              <tr>
+                <th class="py-3.5 px-5 text-left" scope="col">Nombres</th>
+                <th class="py-3.5 px-4 text-left" scope="col">Apellidos</th>
+                <th class="py-3.5 px-4 text-center" scope="col">Cédula</th>
+                <th class="py-3.5 px-4 text-center" scope="col">Estado anterior</th>
+                <th class="py-3.5 px-5 text-center" scope="col">Acciones</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100 bg-white">
+              {% for alumno in alumnos %}
+                <tr class="transition-colors hover:bg-slate-50/80">
+                  <td class="py-3.5 px-5 text-sm font-medium text-slate-800">{{ alumno.NomAlum }}</td>
+                  <td class="py-3.5 px-4 text-sm text-slate-700">{{ alumno.ApeAlum }}</td>
+                  <td class="py-3.5 px-4 text-center text-sm text-slate-700">{{ alumno.CedAlum }}</td>
+                  <td class="py-3.5 px-4 text-center">
+                    <span class="inline-flex items-center gap-1.5 rounded-full bg-slate-100 px-3 py-1.5 text-xs font-medium text-slate-700">
+                      <span class="h-2 w-2 rounded-full bg-slate-400"></span>
+                      {{ alumno.EstadoAlum }}
+                    </span>
+                  </td>
+                  <td class="py-3.5 px-5 text-center">
+                    <div class="review-actions">
+                      <a class="review-action review-action--documents" href="{{ url_for('documentos_alumno', cedula=alumno.CedAlum, volver='archivados') }}">
+                        <span class="material-symbols-outlined" aria-hidden="true">folder_open</span>
+                        Ver documentos
+                      </a>
+                      {% if session.get('rol') in ['administrador', 'empleado'] %}
+                        <form action="{{ url_for('restaurar_alumno', cedula=alumno.CedAlum) }}" method="POST" onsubmit="return confirm('¿Restaurar este expediente a las listas activas?');">
+                          <button class="review-action review-action--restore" type="submit">
+                            <span class="material-symbols-outlined" aria-hidden="true">unarchive</span>
+                            Restaurar
+                          </button>
+                        </form>
+                      {% endif %}
+                    </div>
+                  </td>
+                </tr>
+              {% else %}
+                <tr>
+                  <td class="px-5 py-12 text-center" colspan="5">
+                    <div class="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-slate-100 text-slate-400">
+                      <span class="material-symbols-outlined text-[26px]" aria-hidden="true">inventory_2</span>
+                    </div>
+                    <p class="text-sm font-semibold text-slate-800">No hay expedientes archivados</p>
+                    <p class="mt-1 text-xs text-slate-500">Cuando archives un expediente, aparecerá en esta lista.</p>
+                  </td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+
+        <div class="flex flex-col sm:flex-row items-center justify-between gap-3 border-t border-slate-200 bg-slate-50/90 p-4 text-xs text-slate-500">
+          <div class="flex items-center gap-2">
+            <span class="material-symbols-outlined text-[16px] text-blue-600" aria-hidden="true">info</span>
+            <span>El archivado conserva la información y permite restaurar el expediente.</span>
+          </div>
+          <span>{{ alumnos|length }} registro{{ 's' if alumnos|length != 1 else '' }}</span>
+        </div>
+      </section>
+    </main>
+
+    <footer class="mt-auto border-t border-slate-200 bg-white py-4 px-4 sm:px-6 lg:px-8">
+      <div class="max-w-7xl mx-auto flex flex-col md:flex-row items-center justify-between gap-3 text-xs text-slate-500">
+        <div class="flex items-center gap-2 text-center md:text-left">
+          <span class="material-symbols-outlined text-[18px] text-blue-600 shrink-0" aria-hidden="true">security</span>
+          <p><strong class="font-semibold text-slate-700">Protocolo de confidencialidad:</strong> Los datos médicos y diagnósticos están protegidos conforme a la Ley Orgánica de Salud y a los lineamientos del CAIDVA Anzoátegui.</p>
+        </div>
+        <div class="text-slate-400 shrink-0">© 2025 CAIDVA Anzoátegui. Todos los derechos reservados.</div>
+      </div>
+    </footer>
+  </div>
+
+  <script>
+    function toggleSidebarMobile() {
+      const sidebar = document.getElementById('sidebar');
+      const backdrop = document.getElementById('mobile-backdrop');
+      if (!sidebar) return;
+
+      const isClosed = sidebar.classList.contains('-translate-x-full');
+      sidebar.classList.toggle('-translate-x-full', !isClosed);
+      if (backdrop) backdrop.classList.toggle('hidden', !isClosed);
+    }
+  </script>
+</body>
+</html>

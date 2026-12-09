@@ -13,7 +13,9 @@ def schedule_review(get_db, cedula, cita):
                        FechaCitaRevision = %s,
                        WhatsAppNotificado = 0,
                        FechaNotificacionWhatsApp = NULL
-                   WHERE CedAlum = %s AND EstadoAlum = 'Pendiente'""",
+                   WHERE CedAlum = %s
+                     AND EstadoAlum = 'Pendiente'
+                     AND Archivado = 0""",
                 (cita, cedula)
             )
             updated = cursor.rowcount > 0
@@ -34,7 +36,11 @@ def update_review_status(get_db, cedula, estado):
         cursor = conn.cursor()
         try:
             cursor.execute(
-                "UPDATE alumno SET EstadoAlum = %s WHERE CedAlum = %s AND EstadoAlum = 'En Revisión'",
+                """UPDATE alumno
+                   SET EstadoAlum = %s
+                   WHERE CedAlum = %s
+                     AND EstadoAlum = 'En Revisión'
+                     AND Archivado = 0""",
                 (estado, cedula)
             )
             updated = cursor.rowcount > 0
@@ -58,12 +64,43 @@ def mark_whatsapp_notified(get_db, cedula, fecha_notificacion):
                      AND EstadoAlum = 'En Revisión'
                      AND FechaCitaRevision IS NOT NULL
                      AND AceptaWhatsApp = 1
-                     AND WhatsAppNotificado = 0""",
+                     AND WhatsAppNotificado = 0
+                     AND Archivado = 0""",
                 (fecha_notificacion, cedula)
             )
             updated = cursor.rowcount > 0
             conn.commit()
             return updated
+        finally:
+            cursor.close()
+    finally:
+        conn.close()
+
+
+def set_student_archived(get_db, cedula, archived):
+    conn = get_db()
+    try:
+        cursor = conn.cursor()
+        try:
+            cursor.execute(
+                """UPDATE alumno
+                   SET Archivado = %s
+                   WHERE CedAlum = %s AND Archivado = %s""",
+                (int(archived), cedula, int(not archived))
+            )
+            updated = cursor.rowcount > 0
+            if updated and archived:
+                cursor.execute(
+                    """UPDATE telegram_preinscripciones
+                       SET EstadoEnvio = 'Cancelado'
+                       WHERE CedAlum = %s AND EstadoEnvio = 'Pendiente'""",
+                    (cedula,)
+                )
+            conn.commit()
+            return updated
+        except Exception:
+            conn.rollback()
+            raise
         finally:
             cursor.close()
     finally:

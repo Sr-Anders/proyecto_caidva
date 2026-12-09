@@ -19,7 +19,7 @@
 <html lang="es" class="h-full bg-slate-50"><head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Módulo de Preinscripcion en Linea - CAIDVA</title>
+  <title>Módulo de preinscripción en línea - CAIDVA</title>
   <link rel="stylesheet" href="{{ url_for('static', filename='css/output.min.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='fonts/inter.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='icons/material-symbols.css') }}">
@@ -73,7 +73,7 @@
       <div class="flex items-center space-x-2">
         <span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium bg-blue-50 text-blue-700 border border-blue-100">
           <span class="w-1.5 h-1.5 rounded-full bg-blue-500 mr-1.5 animate-pulse"></span>
-          Nuevo Ingreso
+          Nuevo ingreso
         </span>
       </div>
     </div>
@@ -84,7 +84,7 @@
     
     <!-- Title & Context Card -->
     <div class="mb-6 text-center">
-      <h2 class="text-2xl sm:text-3xl font-bold text-slate-900 tracking-tight">Módulo de Preinscripción&nbsp;<span style="font-size: 1.5rem; letter-spacing: -0.025em;">en Linea</span></h2>
+      <h2 class="text-2xl sm:text-3xl font-bold text-slate-900 tracking-tight">Módulo de preinscripción&nbsp;en línea</h2>
       <p class="mt-1.5 text-sm sm:text-base text-slate-600">
         Complete los datos requeridos para formalizar el registro escolar y crear su cuenta en la plataforma del CAIDVA.
       </p>
@@ -110,7 +110,7 @@
 
       <!-- Bloque 2: Información Personal del Estudiante -->
       <section class="bg-white rounded-2xl border border-slate-200/90 shadow-sm p-5 sm:p-7">
-        <div class="flex flex-col items-center text-center space-y-2 mb-5 pb-3 border-b border-slate-100"><div class="w-9 h-9 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center"><span class="material-symbols-outlined text-[20px]">person</span></div><div><h3 class="text-base font-semibold text-slate-900">Datos Personales del Estudiante</h3><p class="text-xs text-slate-500">Identificación oficial y medios de contacto del alumno</p></div></div>
+        <div class="flex flex-col items-center text-center space-y-2 mb-5 pb-3 border-b border-slate-100"><div class="w-9 h-9 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center"><span class="material-symbols-outlined text-[20px]">person</span></div><div><h3 class="text-base font-semibold text-slate-900">Datos personales del estudiante</h3><p class="text-xs text-slate-500">Identificación oficial y medios de contacto del alumno</p></div></div>
 
         <div class="grid grid-cols-1 md:grid-cols-2 gap-5"><!-- Nombres -->
 <div class="">
@@ -121,7 +121,7 @@
     <span class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
       <span class="material-symbols-outlined text-[19px]">badge</span>
     </span>
-    <input type="text" class="w-full pl-10 pr-4 py-2.5 bg-slate-50/70 border border-slate-300 rounded-xl text-slate-900 text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-600/30 focus:border-blue-600 transition-all placeholder:text-slate-400" id="nombres_alum" name="nombres_alum" placeholder="Ej: Juan Carlos" required="">
+    <input type="text" class="w-full pl-10 pr-4 py-2.5 bg-slate-50/70 border border-slate-300 rounded-xl text-slate-900 text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-600/30 focus:border-blue-600 transition-all placeholder:text-slate-400" id="nombres_alum" name="nombres_alum" placeholder="Ej: Juan Carlos" maxlength="100" required="">
   </div>
   <p class="mt-1.5 text-xs text-slate-500">Ingrese los nombres completos del estudiante.</p>
 </div>
@@ -135,7 +135,7 @@
     <span class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
       <span class="material-symbols-outlined text-[19px]">badge</span>
     </span>
-    <input type="text" class="w-full pl-10 pr-4 py-2.5 bg-slate-50/70 border border-slate-300 rounded-xl text-slate-900 text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-600/30 focus:border-blue-600 transition-all placeholder:text-slate-400" id="apellidos_alum" name="apellidos_alum" placeholder="Ej: Pérez Gómez" required="">
+    <input type="text" class="w-full pl-10 pr-4 py-2.5 bg-slate-50/70 border border-slate-300 rounded-xl text-slate-900 text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-600/30 focus:border-blue-600 transition-all placeholder:text-slate-400" id="apellidos_alum" name="apellidos_alum" placeholder="Ej: Pérez Gómez" maxlength="100" required="">
   </div>
   <p class="mt-1.5 text-xs text-slate-500">Ingrese los apellidos completos del estudiante.</p>
 </div>
@@ -149,7 +149,7 @@
     <span class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
       <span class="material-symbols-outlined text-[19px]">id_card</span>
     </span>
-    <input type="text" class="w-full pl-10 pr-4 py-2.5 bg-slate-50/70 border border-slate-300 rounded-xl text-slate-900 text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-600/30 focus:border-blue-600 transition-all placeholder:text-slate-400" id="ced_alum" name="ced_alum" placeholder="Ej: V-25123456" required="" value="V-25123456">
+    <input type="text" class="w-full pl-10 pr-4 py-2.5 bg-slate-50/70 border border-slate-300 rounded-xl text-slate-900 text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-600/30 focus:border-blue-600 transition-all placeholder:text-slate-400" id="ced_alum" name="ced_alum" placeholder="Ej: V-25123456" maxlength="20" required="" value="V-25123456">
   </div>
   <p class="mt-1.5 text-xs text-slate-500">Ingrese el número de cédula de identidad o escolar del estudiante.</p>
 </div>
@@ -177,13 +177,27 @@
     <span class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
       <span class="material-symbols-outlined text-[19px]">call</span>
     </span>
-    <input type="tel" class="w-full pl-10 pr-4 py-2.5 bg-slate-50/70 border border-slate-300 rounded-xl text-slate-900 text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-600/30 focus:border-blue-600 transition-all placeholder:text-slate-400" id="tel_alum" name="tel_alum" placeholder="Ej: 0414-1234567" required="">
+    <input type="tel" class="w-full pl-10 pr-4 py-2.5 bg-slate-50/70 border border-slate-300 rounded-xl text-slate-900 text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-600/30 focus:border-blue-600 transition-all placeholder:text-slate-400" id="tel_alum" name="tel_alum" placeholder="Ej: 0414-1234567" minlength="7" maxlength="50" pattern="[0-9()+ -]{7,50}" title="Use entre 7 y 15 dígitos; puede incluir espacios, paréntesis, guiones o el signo +." required="">
   </div>
   <p class="mt-1.5 text-xs text-slate-500">Ingrese un número telefónico activo de contacto.</p>
   <label class="mt-3 flex items-start gap-2 text-xs leading-5 text-slate-600" for="acepta_whatsapp">
     <input class="mt-1 rounded border-slate-300 text-blue-600 focus:ring-blue-600" id="acepta_whatsapp" name="acepta_whatsapp" type="checkbox">
     <span>Autorizo a CAIDVA a contactarme por WhatsApp en este número para informar sobre citas y sus cambios. Es opcional.</span>
   </label>
+</div>
+
+<!-- Correo Electrónico -->
+<div class="">
+  <label for="correo_alum" class="block text-sm font-semibold text-slate-700 mb-1.5">
+    Correo Electrónico <span class="text-rose-500">*</span>
+  </label>
+  <div class="relative">
+    <span class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
+      <span class="material-symbols-outlined text-[19px]">mail</span>
+    </span>
+    <input type="email" class="w-full pl-10 pr-4 py-2.5 bg-slate-50/70 border border-slate-300 rounded-xl text-slate-900 text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-600/30 focus:border-blue-600 transition-all placeholder:text-slate-400" id="correo_alum" name="correo_alum" placeholder="Ej: nombre@correo.com" autocomplete="email" maxlength="254" required="">
+  </div>
+  <p class="mt-1.5 text-xs text-slate-500">Ingrese un correo electrónico activo de contacto.</p>
 </div>
 
 <!-- Dirección de Habitación -->
@@ -195,18 +209,18 @@
     <span class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
       <span class="material-symbols-outlined text-[19px]">location_on</span>
     </span>
-    <input type="text" class="w-full pl-10 pr-4 py-2.5 bg-slate-50/70 border border-slate-300 rounded-xl text-slate-900 text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-600/30 focus:border-blue-600 transition-all placeholder:text-slate-400" id="dir_alum" name="dir_alum" placeholder="Ej: Calle Principal, Sector Las Palmeras, Barcelona" required="">
+    <input type="text" class="w-full pl-10 pr-4 py-2.5 bg-slate-50/70 border border-slate-300 rounded-xl text-slate-900 text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-600/30 focus:border-blue-600 transition-all placeholder:text-slate-400" id="dir_alum" name="dir_alum" placeholder="Ej: Calle Principal, Sector Las Palmeras, Barcelona" maxlength="255" required="">
   </div>
   <p class="mt-1.5 text-xs text-slate-500">Ingrese la dirección de residencia actual del estudiante.</p>
 </div></div>
       </section>
 
-      <!-- Bloque 3: Documentación Requerida -->
+      <!-- Bloque 3: Documentación requerida -->
       <section class="bg-white rounded-2xl border border-slate-200/90 shadow-sm p-5 sm:p-7">
-        <div class="flex flex-col items-center text-center space-y-2 mb-5 pb-3 border-b border-slate-100"><div class="w-9 h-9 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center"><span class="material-symbols-outlined text-[20px]">folder_open</span></div><div><h3 class="text-base font-semibold text-slate-900">Documentación Requerida</h3><p class="text-xs text-slate-500">Los recaudos cambian según la edad del estudiante</p></div></div>
+        <div class="flex flex-col items-center text-center space-y-2 mb-5 pb-3 border-b border-slate-100"><div class="w-9 h-9 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center"><span class="material-symbols-outlined text-[20px]">folder_open</span></div><div><h3 class="text-base font-semibold text-slate-900">Documentación requerida</h3><p class="text-xs text-slate-500">Los recaudos cambian según la edad del estudiante</p></div></div>
 
         <fieldset class="mb-6">
-          <legend class="block text-sm font-semibold text-slate-700 mb-2">¿El estudiante es Niño, Niña o Adolescente (NNA)? <span class="text-rose-500">*</span></legend>
+          <legend class="block text-sm font-semibold text-slate-700 mb-2">¿El estudiante es niño, niña o adolescente (NNA)? <span class="text-rose-500">*</span></legend>
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <label class="flex items-start gap-3 p-4 border border-slate-200 rounded-xl hover:border-blue-400 hover:bg-blue-50/40 cursor-pointer transition-colors">
               <input class="mt-1 text-blue-600 focus:ring-blue-600" type="radio" name="es_nna" value="si" required onchange="actualizarRecaudos()">
@@ -222,28 +236,28 @@
         <fieldset id="documentos_estudiante" class="hidden disabled:opacity-60" disabled>
           <legend class="w-full flex items-center gap-2 text-sm font-bold text-slate-800 mb-3 pb-2 border-b border-slate-100">
             <span class="material-symbols-outlined text-blue-600 text-[20px]">person</span>
-            Documentación del Alumno
+            Documentación del alumno
           </legend>
           <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
             {{ documento_input('foto_alumno', 'Foto reciente del alumno', True, True) }}
-            {{ documento_input('cedula_alumno', 'Copia de la Cédula de Identidad', True) }}
-            {{ documento_input('partida_nacimiento', 'Partida de Nacimiento', True) }}
-            {{ documento_input('informe_oftalmologico', 'Copia del informe Oftalmológico', True) }}
-            {{ documento_input('carnet_discapacidad', 'Copia del Carnet de Discapacidad') }}
+            {{ documento_input('cedula_alumno', 'Copia de la cédula de identidad', True) }}
+            {{ documento_input('partida_nacimiento', 'Partida de nacimiento', True) }}
+            {{ documento_input('informe_oftalmologico', 'Copia del informe oftalmológico', True) }}
+            {{ documento_input('carnet_discapacidad', 'Copia del carné de discapacidad') }}
           </div>
         </fieldset>
 
         <fieldset id="documentos_representante" class="hidden mt-6 pt-5 border-t border-slate-100" disabled>
           <legend class="w-full flex items-center gap-2 text-sm font-bold text-slate-800 mb-3">
             <span class="material-symbols-outlined text-blue-600 text-[20px]">supervisor_account</span>
-            Documentación del Representante
+            Documentación del representante
           </legend>
           <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-5">
             {{ documento_input('foto_representante', 'Foto reciente del representante', True, True) }}
-            {{ documento_input('cedula_representante', 'Copia de la Cédula de Identidad del representante', True) }}
+            {{ documento_input('cedula_representante', 'Copia de la cédula de identidad del representante', True) }}
           </div>
           <div class="p-4 rounded-xl bg-blue-50/60 border border-blue-100">
-            <label for="familiar_directo" class="block text-sm font-semibold text-slate-700 mb-2">¿Quien realiza el registro es familiar con filiación directa? <span class="text-rose-500">*</span></label>
+            <label for="familiar_directo" class="block text-sm font-semibold text-slate-700 mb-2">¿La persona que realiza el registro es familiar con filiación directa? <span class="text-rose-500">*</span></label>
             <select id="familiar_directo" name="familiar_directo" class="w-full px-3.5 py-2.5 bg-white border border-slate-300 rounded-lg text-slate-900 text-sm focus:outline-none focus:ring-2 focus:ring-blue-600/30 focus:border-blue-600" onchange="actualizarRecaudos()">
               <option value="" selected disabled>Seleccione una opción...</option>
               <option value="si">Sí</option>
@@ -257,7 +271,7 @@
         </fieldset>
         <p class="mt-5 text-xs text-slate-500 flex items-start gap-1.5">
           <span class="material-symbols-outlined text-[15px] text-slate-400">info</span>
-          <span>Formatos admitidos: PDF, JPG y PNG. El Carnet de Discapacidad es opcional.</span>
+          <span>Formatos admitidos: PDF, JPG y PNG. El carné de discapacidad es opcional.</span>
         </p>
       </section>
 
@@ -265,7 +279,7 @@
       <div class="pt-2">
         <button type="submit" class="w-full py-4 px-6 rounded-xl bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white font-semibold text-base shadow-md hover:shadow-lg transition-all duration-200 flex items-center justify-center space-x-2 active:scale-[0.99] touch-manipulation cursor-pointer">
           <span class="material-symbols-outlined text-[22px]">how_to_reg</span>
-          <span class="">Registrar Preinscripcion</span>
+          <span class="">Registrar preinscripción</span>
         </button>
         <p class="text-center text-xs text-slate-400 mt-3">
           Al completar este registro, confirma que los datos y documentos suministrados son fidedignos.
@@ -278,7 +292,7 @@
   <!-- PWA Bottom Floating Bar / Footer -->
   <footer class="bg-white border-t border-slate-200/80 py-4 px-4 text-center text-xs text-slate-500 mt-10">
     <div class="max-w-4xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-2">
-      <span class="">CAIDVA © 2025 - Sistema Gestor de Preinscripciones</span>
+      <span class="">CAIDVA © 2025 - Sistema gestor de preinscripciones</span>
       <div class="flex items-center space-x-4">
         <a href="#" class="hover:underline">Ayuda</a>
         <a href="#" class="hover:underline">Privacidad</a>

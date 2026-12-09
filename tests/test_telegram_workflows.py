@@ -1,5 +1,5 @@
 import unittest
-from datetime import datetime
+from datetime import datetime, timedelta
 from io import BytesIO
 import os
 from pathlib import Path
@@ -14,6 +14,7 @@ from workflows import (
     create_whatsapp_url,
     mark_whatsapp_notified,
     schedule_review,
+    set_student_archived,
     update_review_status,
 )
 
@@ -63,6 +64,105 @@ class FakeHTTPResponse:
 
 
 class TelegramWorkflowTests(unittest.TestCase):
+    @staticmethod
+    def adult_birth_date():
+        return (datetime.now().date() - timedelta(days=18 * 365 + 5)).isoformat()
+
+    @staticmethod
+    def nna_birth_date():
+        return (datetime.now().date() - timedelta(days=17 * 365)).isoformat()
+
+    def test_registration_rejects_invalid_basic_student_data_before_database_access(self):
+        valid_data = {
+            'es_nna': 'no',
+            'familiar_directo': 'si',
+            'nombres_alum': 'Ana',
+            'apellidos_alum': 'Pérez',
+            'ced_alum': 'V-123',
+            'fec_nac': self.adult_birth_date(),
+            'tel_alum': '0414-1234567',
+            'correo_alum': 'ana@example.com',
+            'dir_alum': 'Calle Principal, Barcelona',
+        }
+        invalid_cases = (
+            ('nombres_alum', '   ', 'Ingrese los nombres.'),
+            ('nombres_alum', 'A' * 101, 'No exceda el máximo de 100 caracteres para los nombres.'),
+            ('ced_alum', 'V' * 21, 'No exceda el máximo de 20 caracteres para la cédula del alumno.'),
+            ('fec_nac', 'fecha-invalida', 'Ingrese una fecha de nacimiento válida.'),
+            ('fec_nac', '2999-01-01', 'La fecha de nacimiento no puede ser futura.'),
+            ('tel_alum', '123', 'Ingrese un teléfono válido con entre 7 y 15 dígitos.'),
+            ('tel_alum', '0414-123-ABCD', 'Ingrese un teléfono válido con entre 7 y 15 dígitos.'),
+            ('dir_alum', '   ', 'Ingrese la dirección de habitación.'),
+        )
+        previous_get_db = app_module.get_db
+        app_module.get_db = lambda: self.fail('Database should not be opened for invalid student data')
+        try:
+            for field, value, expected_message in invalid_cases:
+                with self.subTest(field=field, value=value):
+                    form_data = {**valid_data, field: value}
+                    response = app_module.app.test_client().post('/registro', data=form_data)
+                    self.assertEqual(response.status_code, 200)
+                    self.assertIn(expected_message, response.get_data(as_text=True))
+        finally:
+            app_module.get_db = previous_get_db
+
+    def test_registration_rejects_mismatch_between_birth_date_and_nna_selection(self):
+        valid_data = {
+            'es_nna': 'no',
+            'familiar_directo': 'si',
+            'nombres_alum': 'Ana',
+            'apellidos_alum': 'Pérez',
+            'ced_alum': 'V-123',
+            'fec_nac': self.adult_birth_date(),
+            'tel_alum': '0414-1234567',
+            'correo_alum': 'ana@example.com',
+            'dir_alum': 'Calle Principal, Barcelona',
+        }
+        mismatched_data = (
+            {'es_nna': 'si'},
+            {'es_nna': 'no', 'fec_nac': self.nna_birth_date()},
+        )
+        expected_message = (
+            'La fecha de nacimiento no coincide con la opción seleccionada. '
+            'Seleccione NNA para personas de hasta 17 años y adulto para personas de 18 años o más.'
+        )
+
+        with patch.object(
+            app_module,
+            'get_db',
+            side_effect=AssertionError('Database must not be opened for age mismatch'),
+        ):
+            for overrides in mismatched_data:
+                with self.subTest(overrides=overrides):
+                    response = app_module.app.test_client().post(
+                        '/registro',
+                        data={**valid_data, **overrides},
+                    )
+
+                    self.assertEqual(response.status_code, 200)
+                    self.assertIn(expected_message, response.get_data(as_text=True))
+
+    def test_registration_rejects_missing_or_invalid_email_before_database_access(self):
+        previous_get_db = app_module.get_db
+        app_module.get_db = lambda: self.fail('Database should not be opened for invalid email')
+        try:
+            for email in ('', 'correo-invalido', f'{"a" * 250}@example.com'):
+                with self.subTest(email=email):
+                    response = app_module.app.test_client().post(
+                        '/registro',
+                        data={
+                            'es_nna': 'no',
+                            'correo_alum': email,
+                        },
+                    )
+                    self.assertEqual(response.status_code, 200)
+                    self.assertIn(
+                        'Ingrese un correo electrónico válido.',
+                        response.get_data(as_text=True),
+                    )
+        finally:
+            app_module.get_db = previous_get_db
+
     def test_registration_queues_private_telegram_notifications_in_same_transaction(self):
         connection = FakeConnection()
         connection.fake_cursor.lastrowid = 0
@@ -84,8 +184,10 @@ class TelegramWorkflowTests(unittest.TestCase):
                             'nombres_alum': 'Ana',
                             'apellidos_alum': 'Pérez',
                             'ced_alum': 'V-123',
-                            'fec_nac': '2012-01-01',
+                            'fec_nac': self.adult_birth_date(),
                             'tel_alum': '0414-1234567',
+                            'correo_alum': 'ana@example.com',
+                            'dir_alum': 'Calle Principal, Barcelona',
                             'foto_alumno': (BytesIO(b'test photo'), 'foto.jpg'),
                             'cedula_alumno': (BytesIO(b'test id'), 'cedula.pdf'),
                             'partida_nacimiento': (BytesIO(b'test birth certificate'), 'partida.pdf'),
@@ -114,6 +216,8 @@ class TelegramWorkflowTests(unittest.TestCase):
             )
             self.assertEqual(student_params[3], 0)
             self.assertEqual(student_params[6], 'No especificada')
+            self.assertEqual(student_params[9], 'ana@example.com')
+            self.assertEqual(student_params[10], 'Calle Principal, Barcelona')
             self.assertTrue(connection.committed)
         finally:
             app_module.app.config['UPLOAD_FOLDER'] = previous_upload_folder
@@ -131,8 +235,10 @@ class TelegramWorkflowTests(unittest.TestCase):
                     'nombres_alum': 'Ana',
                     'apellidos_alum': 'Pérez',
                     'ced_alum': 'V-123',
-                    'fec_nac': '2012-01-01',
+                    'fec_nac': self.nna_birth_date(),
                     'tel_alum': '0414-1234567',
+                    'correo_alum': 'ana@example.com',
+                    'dir_alum': 'Calle Principal, Barcelona',
                     'foto_alumno': (BytesIO(b'test photo'), 'foto.jpg'),
                     'cedula_alumno': (BytesIO(b'test id'), 'cedula.pdf'),
                     'partida_nacimiento': (BytesIO(b'test birth certificate'), 'partida.pdf'),
@@ -156,6 +262,13 @@ class TelegramWorkflowTests(unittest.TestCase):
                     '/registro',
                     data={
                         'es_nna': 'no',
+                        'nombres_alum': 'Ana',
+                        'apellidos_alum': 'Pérez',
+                        'ced_alum': 'V-123',
+                        'fec_nac': self.adult_birth_date(),
+                        'tel_alum': '0414-1234567',
+                        'correo_alum': 'ana@example.com',
+                        'dir_alum': 'Calle Principal, Barcelona',
                         'foto_alumno': (BytesIO(b'photo too large'), 'foto.jpg'),
                     },
                     content_type='multipart/form-data',
@@ -174,6 +287,7 @@ class TelegramWorkflowTests(unittest.TestCase):
         self.assertTrue(updated)
         self.assertIn("EstadoAlum = 'En Revisión'", connection.fake_cursor.query)
         self.assertIn("EstadoAlum = 'Pendiente'", connection.fake_cursor.query)
+        self.assertIn('Archivado = 0', connection.fake_cursor.query)
         self.assertEqual(connection.fake_cursor.params, (appointment, '123'))
         self.assertTrue(connection.committed)
         self.assertTrue(connection.closed)
@@ -186,6 +300,35 @@ class TelegramWorkflowTests(unittest.TestCase):
 
         self.assertTrue(update_review_status(lambda: connection, '123', 'Aprobado'))
         self.assertEqual(connection.fake_cursor.params, ('Aprobado', '123'))
+        self.assertIn('Archivado = 0', connection.fake_cursor.query)
+
+    def test_archiving_hides_student_and_cancels_pending_telegram_delivery(self):
+        connection = FakeConnection()
+
+        updated = set_student_archived(lambda: connection, 'V-123', True)
+
+        self.assertTrue(updated)
+        self.assertEqual(len(connection.fake_cursor.executions), 2)
+        archive_query, archive_params = connection.fake_cursor.executions[0]
+        cancel_query, cancel_params = connection.fake_cursor.executions[1]
+        self.assertIn('SET Archivado = %s', archive_query)
+        self.assertIn('Archivado = %s', archive_query)
+        self.assertEqual(archive_params, (1, 'V-123', 0))
+        self.assertIn("EstadoEnvio = 'Cancelado'", cancel_query)
+        self.assertEqual(cancel_params, ('V-123',))
+        self.assertTrue(connection.committed)
+
+    def test_restoring_only_updates_archived_student(self):
+        connection = FakeConnection()
+
+        updated = set_student_archived(lambda: connection, 'V-123', False)
+
+        self.assertTrue(updated)
+        self.assertEqual(len(connection.fake_cursor.executions), 1)
+        query, params = connection.fake_cursor.executions[0]
+        self.assertIn('SET Archivado = %s', query)
+        self.assertEqual(params, (0, 'V-123', 1))
+        self.assertTrue(connection.committed)
 
     def test_whatsapp_confirmation_requires_existing_review_consent(self):
         connection = FakeConnection(rowcount=0)
@@ -343,7 +486,7 @@ class TelegramWorkflowTests(unittest.TestCase):
         self.assertIn('Estudiante: Ana Pérez', summary_call.args[1]['text'])
         self.assertEqual([call.args[0] for call in document_calls], ['sendDocument', 'sendDocument'])
         self.assertEqual(document_calls[0].args[1]['caption'], 'Documento: Foto reciente del alumno')
-        self.assertEqual(document_calls[1].args[1]['caption'], 'Documento: Informe Oftalmológico')
+        self.assertEqual(document_calls[1].args[1]['caption'], 'Documento: Informe oftalmológico')
 
 
 if __name__ == '__main__':
