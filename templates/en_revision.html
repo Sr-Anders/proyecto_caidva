@@ -75,32 +75,34 @@
       <a class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-slate-600 hover:text-slate-900 hover:bg-slate-100 font-medium text-sm transition-colors group" href="{{ url_for('dashboard') }}">
         <span class="material-symbols-outlined text-[22px] text-slate-400 group-hover:text-slate-600">groups</span>
         <span class="truncate">Matriculados</span>
-        <span class="ml-auto bg-emerald-100 text-emerald-800 text-[11px] px-2 py-0.5 rounded-full font-bold">{{ total_matriculados }}</span>
+        <span class="ml-auto bg-blue-100 text-blue-700 text-[11px] px-2 py-0.5 rounded-full font-bold">{{ sidebar_counts.total_matriculados }}</span>
       </a>
 
       <a class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-slate-600 hover:text-slate-900 hover:bg-slate-100 font-medium text-sm transition-colors group" href="{{ url_for('pre_registros') }}">
         <span class="material-symbols-outlined text-[22px] text-slate-400 group-hover:text-slate-600">pending_actions</span>
         <span class="truncate">Pre-Registros</span>
-        <span class="ml-auto bg-amber-100 text-amber-800 text-[11px] px-2 py-0.5 rounded-full font-bold">{{ total_pendientes }}</span>
+        <span class="ml-auto bg-blue-100 text-blue-700 text-[11px] px-2 py-0.5 rounded-full font-bold">{{ sidebar_counts.total_pendientes }}</span>
       </a>
       <a href="{{ url_for('en_revision') }}" class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl bg-blue-50 text-blue-700 hover:bg-slate-100 font-semibold text-sm transition-all" href="#">
         <span class="material-symbols-outlined text-[22px] bg-blue-50 text-blue-700">hourglass_top</span>
         <span class="truncate">En Revisión</span>
-        <span class="ml-auto bg-emerald-100 text-emerald-800 text-[11px] px-2 py-0.5 rounded-full font-bold">{{ total_revision }}</span>
+        <span class="ml-auto bg-blue-100 text-blue-700 text-[11px] px-2 py-0.5 rounded-full font-bold">{{ sidebar_counts.total_revision }}</span>
       </a>
       <a class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-slate-600 hover:text-slate-900 hover:bg-slate-100 font-medium text-sm transition-colors group" href="{{ url_for('denegados') }}">
         <span class="material-symbols-outlined text-[22px] text-slate-400 group-hover:text-slate-600">block</span>
         <span class="truncate">Denegados</span>
-        <span class="ml-auto bg-red-100 text-red-800 text-[11px] px-2 py-0.5 rounded-full font-bold">{{ total_denegados }}</span>
+        <span class="ml-auto bg-blue-100 text-blue-700 text-[11px] px-2 py-0.5 rounded-full font-bold">{{ sidebar_counts.total_denegados }}</span>
       </a>
       <a class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-slate-600 hover:text-slate-900 hover:bg-slate-100 font-medium text-sm transition-colors group" href="{{ url_for('archivados') }}">
         <span class="material-symbols-outlined text-[22px] text-slate-400 group-hover:text-slate-600">archive</span>
         <span class="truncate">Archivados</span>
+        <span class="ml-auto bg-blue-100 text-blue-700 text-[11px] px-2 py-0.5 rounded-full font-bold">{{ sidebar_counts.total_archivados }}</span>
       </a>
       {% if session.get('rol') == 'administrador' %}
         <a class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-slate-600 hover:text-slate-900 hover:bg-slate-100 font-medium text-sm transition-colors group" href="{{ url_for('administrar_empleados') }}">
           <span class="material-symbols-outlined text-[22px] text-slate-400 group-hover:text-slate-600">manage_accounts</span>
           <span class="truncate">Empleados</span>
+          <span class="ml-auto bg-blue-100 text-blue-700 text-[11px] px-2 py-0.5 rounded-full font-bold">{{ sidebar_counts.total_empleados }}</span>
         </a>
       {% endif %}
     </div>
@@ -332,7 +334,7 @@
             </thead>
             <tbody class="divide-y divide-slate-100 bg-white" id="alumnos-table-body">
               {% for alumno in alumnos %}
-                <tr>
+                <tr class="student-row">
                   <td class="py-3.5 px-5 text-center text-sm text-slate-700">{{ alumno.NomAlum }}</td>
                   <td class="py-3.5 px-4 text-center text-sm text-slate-700">{{ alumno.ApeAlum }}</td>
                   <td class="py-3.5 px-4 text-center text-sm text-slate-700">{{ alumno.CedAlum }}</td>
@@ -346,55 +348,57 @@
                     {% endif %}
                   </td>
                   <td class="py-3.5 px-4 text-center text-sm text-slate-700">
-                    <div class="review-actions">
-                      <a class="review-action review-action--documents" href="{{ url_for('documentos_alumno', cedula=alumno.CedAlum, volver='en_revision') }}">
+                    <div class="review-actions review-actions--grid">
+                      <a class="review-action review-action--documents review-actions__documents" href="{{ url_for('documentos_alumno', cedula=alumno.CedAlum, volver='en_revision') }}">
                         <span class="material-symbols-outlined" aria-hidden="true">folder_open</span>
                         Ver documentos
                       </a>
                       {% if session.get('rol') in ['administrador', 'empleado'] %}
                         {% if alumno.WhatsAppUrl %}
-                          <a class="review-action review-action--whatsapp" href="{{ alumno.WhatsAppUrl }}" rel="noopener noreferrer" target="_blank">
+                          <a class="review-action review-action--whatsapp review-actions__whatsapp" href="{{ alumno.WhatsAppUrl }}" rel="noopener noreferrer" target="_blank">
                             <span class="material-symbols-outlined" aria-hidden="true">chat</span>
                             Abrir WhatsApp
                           </a>
+                        {% else %}
+                          <span class="review-action-note review-actions__whatsapp">WhatsApp no disponible</span>
+                        {% endif %}
+                      {% endif %}
+                      {% if session.get('rol') in ['administrador', 'empleado'] %}
+                        <form class="review-actions__approve" action="{{ url_for('aprobar_revision', cedula=alumno.CedAlum) }}" method="POST">
+                          <button type="submit" class="review-action review-action--approve">
+                            <span class="material-symbols-outlined" aria-hidden="true">check_circle</span>
+                            Aceptar
+                          </button>
+                        </form>
+                        <form class="review-actions__deny" action="{{ url_for('denegar_revision', cedula=alumno.CedAlum) }}" method="POST">
+                          <button type="submit" class="review-action review-action--deny">
+                            <span class="material-symbols-outlined" aria-hidden="true">block</span>
+                            Denegar
+                          </button>
+                        </form>
+                      {% endif %}
+                      {% if session.get('rol') in ['administrador', 'empleado'] %}
+                        {% if alumno.WhatsAppUrl %}
                           {% if alumno.WhatsAppNotificado %}
-                            <span class="review-notification review-notification--sent">
+                            <span class="review-notification review-notification--sent review-actions__notification">
                               <span class="material-symbols-outlined" aria-hidden="true">task_alt</span>
                               Notificado {{ alumno.FechaNotificacionWhatsApp.strftime('%d/%m/%Y %H:%M') }}
                             </span>
                           {% else %}
-                            <form action="{{ url_for('marcar_notificado_whatsapp', cedula=alumno.CedAlum) }}" method="POST" onsubmit="return confirm('¿Confirma que ya envió el mensaje desde WhatsApp?');">
+                            <form class="review-actions__notification" action="{{ url_for('marcar_notificado_whatsapp', cedula=alumno.CedAlum) }}" method="POST" onsubmit="return confirm('¿Confirma que ya envió el mensaje desde WhatsApp?');">
                               <button type="submit" class="review-notification review-notification--pending" title="Marca esto solo después de pulsar Enviar en WhatsApp">
                                 <span class="material-symbols-outlined" aria-hidden="true">mark_chat_read</span>
                                 Marcar como notificado
                               </button>
                             </form>
                           {% endif %}
-                        {% else %}
-                          <span class="review-action-note">WhatsApp no disponible</span>
                         {% endif %}
-                      {% endif %}
-                      {% if session.get('rol') in ['administrador', 'empleado'] %}
-                      <form action="{{ url_for('aprobar_revision', cedula=alumno.CedAlum) }}" method="POST">
-                        <button type="submit" class="review-action review-action--approve">
-                          <span class="material-symbols-outlined" aria-hidden="true">check_circle</span>
-                          Aceptar
-                        </button>
-                      </form>
-                      <form action="{{ url_for('denegar_revision', cedula=alumno.CedAlum) }}" method="POST">
-                        <button type="submit" class="review-action review-action--deny">
-                          <span class="material-symbols-outlined" aria-hidden="true">block</span>
-                          Denegar
-                        </button>
-                      </form>
-                      {% endif %}
-                      {% if session.get('rol') in ['administrador', 'empleado'] %}
-                      <form action="{{ url_for('archivar_alumno', cedula=alumno.CedAlum) }}" method="POST" onsubmit="return confirm('¿Archivar este expediente? Se ocultará de las listas activas, pero podrá restaurarlo desde Archivados.');">
-                        <button class="review-action review-action--archive" type="submit">
-                          <span class="material-symbols-outlined" aria-hidden="true">archive</span>
-                          Archivar
-                        </button>
-                      </form>
+                        <form class="review-actions__archive" action="{{ url_for('archivar_alumno', cedula=alumno.CedAlum) }}" method="POST" onsubmit="return confirm('¿Archivar este expediente? Se ocultará de las listas activas, pero podrá restaurarlo desde Archivados.');">
+                          <button class="review-action review-action--archive" type="submit">
+                            <span class="material-symbols-outlined" aria-hidden="true">archive</span>
+                            Archivar
+                          </button>
+                        </form>
                       {% endif %}
                     </div>
                   </td>

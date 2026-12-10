@@ -28,6 +28,15 @@ class FakeEmployeeCursor:
             self.current_row = self.existing_user
         elif 'SELECT id, COALESCE(nombre, correo) AS nombre' in query:
             self.current_row = None
+        elif 'COUNT(CASE WHEN Archivado' in query:
+            self.current_row = {
+                'total_matriculados': 0,
+                'total_pendientes': 0,
+                'total_revision': 0,
+                'total_denegados': 0,
+                'total_archivados': 0,
+                'total_empleados': 0,
+            }
         elif 'INSERT INTO usuario' in query:
             self.insert_params = params
             self.rowcount = 1

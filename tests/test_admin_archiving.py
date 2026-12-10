@@ -22,9 +22,15 @@ class FakeArchiveCursor:
     def fetchone(self):
         return {
             'total': 0,
+            'total_matriculados': 0,
             'total_p': 0,
             'total_rev': 0,
             'total_den': 0,
+            'total_pendientes': 0,
+            'total_revision': 0,
+            'total_denegados': 0,
+            'total_archivados': 0,
+            'total_empleados': 0,
         }
 
     def close(self):
@@ -190,6 +196,18 @@ class AdminArchivingTests(unittest.TestCase):
         self.assertIn('/admin/alumnos/V-123/archivar', page)
         self.assertIn('/revision/notificacion-whatsapp/V-123', page)
         self.assertNotIn('/admin/empleados', page)
+        action_labels = (
+            'Ver documentos',
+            'Abrir WhatsApp',
+            'Aceptar',
+            'Denegar',
+            'Marcar como notificado',
+            'Archivar',
+        )
+        self.assertEqual(
+            [page.index(label) for label in action_labels],
+            sorted(page.index(label) for label in action_labels),
+        )
 
     def test_employee_can_schedule_archive_restore_notify_and_export_report(self):
         self.login_as_employee()

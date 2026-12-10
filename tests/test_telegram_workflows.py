@@ -75,6 +75,7 @@ class TelegramWorkflowTests(unittest.TestCase):
     def test_registration_rejects_invalid_basic_student_data_before_database_access(self):
         valid_data = {
             'es_nna': 'no',
+            'estudia_actualmente': 'no',
             'familiar_directo': 'si',
             'nombres_alum': 'Ana',
             'apellidos_alum': 'Pérez',
@@ -109,6 +110,7 @@ class TelegramWorkflowTests(unittest.TestCase):
     def test_registration_rejects_mismatch_between_birth_date_and_nna_selection(self):
         valid_data = {
             'es_nna': 'no',
+            'estudia_actualmente': 'no',
             'familiar_directo': 'si',
             'nombres_alum': 'Ana',
             'apellidos_alum': 'Pérez',
@@ -152,6 +154,7 @@ class TelegramWorkflowTests(unittest.TestCase):
                         '/registro',
                         data={
                             'es_nna': 'no',
+                            'estudia_actualmente': 'no',
                             'correo_alum': email,
                         },
                     )
@@ -160,6 +163,63 @@ class TelegramWorkflowTests(unittest.TestCase):
                         'Ingrese un correo electrónico válido.',
                         response.get_data(as_text=True),
                     )
+        finally:
+            app_module.get_db = previous_get_db
+
+    def test_registration_requires_study_status_and_institute_details(self):
+        cases = (
+            ({'estudia_actualmente': ''}, 'Indique si el estudiante actualmente está estudiando.'),
+            ({'estudia_actualmente': 'tal vez'}, 'Indique si el estudiante actualmente está estudiando.'),
+            ({'estudia_actualmente': 'si'}, 'Ingrese el nombre del instituto.'),
+        )
+        previous_get_db = app_module.get_db
+        app_module.get_db = lambda: self.fail('Database should not be opened for incomplete school details')
+        try:
+            for overrides, expected_message in cases:
+                with self.subTest(overrides=overrides):
+                    response = app_module.app.test_client().post(
+                        '/registro',
+                        data={
+                            'es_nna': 'no',
+                            'familiar_directo': 'si',
+                            **overrides,
+                        },
+                    )
+                    self.assertEqual(response.status_code, 200)
+                    self.assertIn(expected_message, response.get_data(as_text=True))
+        finally:
+            app_module.get_db = previous_get_db
+
+    def test_registration_rejects_invalid_institute_phone_and_level(self):
+        valid_school_data = {
+            'es_nna': 'no',
+            'estudia_actualmente': 'si',
+            'nombre_instituto': 'Escuela Básica',
+            'telefono_instituto': '0281-1234567',
+            'direccion_instituto': 'Barcelona, Anzoátegui',
+            'nivel_educativo': 'Educación Primaria',
+        }
+        invalid_cases = (
+            (
+                {'telefono_instituto': '0281-ABC'},
+                'Ingrese un teléfono válido para el instituto.',
+            ),
+            (
+                {'nivel_educativo': 'Posgrado'},
+                'Seleccione un nivel educativo válido.',
+            ),
+        )
+        previous_get_db = app_module.get_db
+        app_module.get_db = lambda: self.fail('Database should not be opened for invalid school details')
+        try:
+            for overrides, expected_message in invalid_cases:
+                with self.subTest(overrides=overrides):
+                    response = app_module.app.test_client().post(
+                        '/registro',
+                        data={**valid_school_data, **overrides},
+                    )
+                    self.assertEqual(response.status_code, 200)
+                    self.assertIn(expected_message, response.get_data(as_text=True))
         finally:
             app_module.get_db = previous_get_db
 
@@ -181,6 +241,7 @@ class TelegramWorkflowTests(unittest.TestCase):
                         '/registro',
                         data={
                             'es_nna': 'no',
+                            'estudia_actualmente': 'no',
                             'nombres_alum': 'Ana',
                             'apellidos_alum': 'Pérez',
                             'ced_alum': 'V-123',
@@ -218,6 +279,60 @@ class TelegramWorkflowTests(unittest.TestCase):
             self.assertEqual(student_params[6], 'No especificada')
             self.assertEqual(student_params[9], 'ana@example.com')
             self.assertEqual(student_params[10], 'Calle Principal, Barcelona')
+            self.assertEqual(student_params[12:], (False, None, None, None, None))
+            self.assertTrue(connection.committed)
+        finally:
+            app_module.app.config['UPLOAD_FOLDER'] = previous_upload_folder
+            app_module.get_db = previous_get_db
+
+    def test_registration_persists_institute_details_when_student_is_studying(self):
+        connection = FakeConnection()
+        previous_upload_folder = app_module.app.config['UPLOAD_FOLDER']
+        previous_get_db = app_module.get_db
+        app_module.get_db = lambda: connection
+        try:
+            with TemporaryDirectory() as upload_folder:
+                app_module.app.config['UPLOAD_FOLDER'] = upload_folder
+                response = app_module.app.test_client().post(
+                    '/registro',
+                    data={
+                        'es_nna': 'no',
+                        'estudia_actualmente': 'si',
+                        'nombre_instituto': 'Escuela Básica',
+                        'telefono_instituto': '0281-1234567',
+                        'direccion_instituto': 'Barcelona, Anzoátegui',
+                        'nivel_educativo': 'Educación Primaria',
+                        'nombres_alum': 'Ana',
+                        'apellidos_alum': 'Pérez',
+                        'ced_alum': 'V-124',
+                        'fec_nac': self.adult_birth_date(),
+                        'tel_alum': '0414-1234567',
+                        'correo_alum': 'ana@example.com',
+                        'dir_alum': 'Calle Principal, Barcelona',
+                        'foto_alumno': (BytesIO(b'test photo'), 'foto.jpg'),
+                        'cedula_alumno': (BytesIO(b'test id'), 'cedula.pdf'),
+                        'partida_nacimiento': (BytesIO(b'test birth certificate'), 'partida.pdf'),
+                        'informe_oftalmologico': (BytesIO(b'test report'), 'informe.pdf'),
+                    },
+                    content_type='multipart/form-data',
+                )
+
+            self.assertEqual(response.status_code, 200)
+            student_params = next(
+                params
+                for query, params in connection.fake_cursor.executions
+                if 'INSERT INTO alumno (' in query
+            )
+            self.assertEqual(
+                student_params[12:],
+                (
+                    True,
+                    'Escuela Básica',
+                    '0281-1234567',
+                    'Barcelona, Anzoátegui',
+                    'Educación Primaria',
+                ),
+            )
             self.assertTrue(connection.committed)
         finally:
             app_module.app.config['UPLOAD_FOLDER'] = previous_upload_folder
@@ -231,6 +346,7 @@ class TelegramWorkflowTests(unittest.TestCase):
                 '/registro',
                 data={
                     'es_nna': 'si',
+                    'estudia_actualmente': 'no',
                     'familiar_directo': 'no',
                     'nombres_alum': 'Ana',
                     'apellidos_alum': 'Pérez',
@@ -262,6 +378,7 @@ class TelegramWorkflowTests(unittest.TestCase):
                     '/registro',
                     data={
                         'es_nna': 'no',
+                        'estudia_actualmente': 'no',
                         'nombres_alum': 'Ana',
                         'apellidos_alum': 'Pérez',
                         'ced_alum': 'V-123',

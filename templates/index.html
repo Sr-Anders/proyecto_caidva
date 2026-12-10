@@ -140,31 +140,6 @@
   
   <!-- Header Section -->
   <header class="fixed top-0 w-full z-50 bg-surface/90 backdrop-blur-xl shadow-[0_1px_8px_rgba(0,0,0,0.04)]">
-    
-    <!-- Top Accessibility Bar -->
-    <div class="bg-surface-container-high px-6 lg:px-12 py-1">
-      <div class="max-w-7xl mx-auto flex items-center justify-between font-label-sm text-label-sm text-on-surface-variant">
-        <div class="flex items-center gap-4">
-          <span class="">Accesibilidad Web Universal</span>
-          <span class="hidden sm:inline text-outline-variant">|</span>
-          <span class="hidden sm:inline">Atención Integral de Deficiencias Visuales</span>
-        </div>
-        <div class="flex items-center gap-3">
-          <button class="flex items-center gap-1 hover:text-on-surface transition-colors p-1" title="Modo de alto contraste" type="button">
-            <span class="material-symbols-outlined text-[16px]">contrast</span>
-            <span class="">Alto contraste</span>
-          </button>
-          <button class="flex items-center gap-1 hover:text-on-surface transition-colors p-1" title="Ajustar el tamaño del texto" type="button">
-            <span class="material-symbols-outlined text-[16px]">format_size</span>
-            <span class="">Tamaño del texto</span>
-          </button>
-          <button class="flex items-center gap-1 hover:text-on-surface transition-colors p-1" title="Asistente de lectura de pantalla" type="button">
-            <span class="material-symbols-outlined text-[16px]">volume_up</span>
-            <span class="">Lector de voz</span>
-          </button>
-        </div>
-      </div>
-    </div>
 
     <!-- Navigation Bar -->
     <div class="h-20 max-w-7xl mx-auto px-4 sm:px-6 lg:px-12 flex items-center justify-between gap-2 sm:gap-6 overflow-hidden sm:overflow-visible">
@@ -179,13 +154,14 @@
       </a>
 
       <!-- Navigation Links -->
-      <nav class="hidden xl:flex items-center gap-6" data-active-classes="text-secondary font-bold">
-        <a aria-current="page" class="transition-colors py-2 text-secondary font-bold" data-path="inicio" href="#">Inicio</a>
+      <nav class="hidden xl:flex flex-1 items-center justify-evenly whitespace-nowrap" data-active-classes="text-secondary font-bold">
+        <a aria-current="page" class="font-body-md text-body-md text-on-surface-variant hover:text-on-surface transition-colors py-2 text-secondary font-bold" data-path="inicio" href="#">Inicio</a>
         <a class="font-body-md text-body-md text-on-surface-variant hover:text-on-surface transition-colors py-2" data-path="nosotros" href="#nosotros">Nosotros</a>
         <a class="font-body-md text-body-md text-on-surface-variant hover:text-on-surface transition-colors py-2" data-path="actividades-cotidianas" href="#actividades-cotidianas">Actividades Cotidianas</a>
         <a class="font-body-md text-body-md text-on-surface-variant hover:text-on-surface transition-colors py-2" data-path="tiflotecnologia" href="#formacion-tiflotecnologia">Tiflotecnología</a>
         <a class="font-body-md text-body-md text-on-surface-variant hover:text-on-surface transition-colors py-2" data-path="deporte-adaptado" href="#deporte-adaptado">Deporte Adaptado</a>
         <a class="font-body-md text-body-md text-on-surface-variant hover:text-on-surface transition-colors py-2" data-path="areas-de-formacion" href="#valores-metodologia">Nuestro Enfoque</a>
+        <a class="font-body-md text-body-md text-on-surface-variant hover:text-on-surface transition-colors py-2" data-path="proceso-inscripcion" href="#proceso-inscripcion">Cómo inscribirte</a>
       </nav>
 
       <!-- Action Buttons -->
@@ -193,8 +169,8 @@
         <a href="{{ url_for('registro') }}" class="h-10 inline-flex items-center justify-center bg-secondary hover:bg-on-secondary-fixed-variant text-on-secondary font-semibold text-xs sm:text-label-md px-3 sm:px-5 rounded-xl transition-all shadow-sm gap-1.5 sm:gap-2 whitespace-nowrap focus:outline-none focus:ring-2 focus:ring-secondary" data-path="preinscripcion-en-linea" >
           <span class="">Preinscripción en línea</span>
         </a>
-        <a href="{{ url_for('login') }}" class="w-9 sm:w-10 h-9 sm:h-10 rounded-full bg-primary flex items-center justify-center shrink-0 focus:outline-none focus:ring-2 focus:ring-secondary">
-          <span class="material-symbols-outlined text-on-primary text-[18px] sm:text-[20px]">person</span>
+        <a href="{{ url_for('login') }}" class="w-9 sm:w-10 h-9 sm:h-10 rounded-full bg-secondary hover:bg-on-secondary-fixed-variant flex items-center justify-center shrink-0 transition-colors focus:outline-none focus:ring-2 focus:ring-secondary">
+          <span class="material-symbols-outlined text-on-secondary text-[18px] sm:text-[20px]">person</span>
         </a>
       </div>
 
@@ -252,12 +228,12 @@
 
         <!-- CTAs -->
         <div class="flex flex-wrap items-center gap-4 pt-2 justify-center">
-          <a class="inline-flex items-center gap-2 bg-secondary hover:bg-on-secondary-fixed-variant text-on-secondary font-label-md text-label-md px-7 py-4 rounded-xl transition-all shadow-md hover:shadow-lg focus:outline-none focus:ring-4 focus:ring-secondary/30" data-path="preinscripcion-en-linea" href="#">
+          <a class="inline-flex items-center gap-2 bg-secondary hover:bg-on-secondary-fixed-variant text-on-secondary font-label-md text-label-md px-7 py-4 rounded-xl transition-all shadow-md hover:shadow-lg focus:outline-none focus:ring-4 focus:ring-secondary/30" data-path="preinscripcion-en-linea" href="{{ url_for('registro') }}">
             <span class="material-symbols-outlined text-[20px]">how_to_reg</span>
             <span>Preinscríbete en línea</span>
           </a>
 
-          <a class="inline-flex items-center gap-2 bg-surface-container-high hover:bg-surface-container-highest text-on-surface font-label-md text-label-md px-6 py-4 rounded-xl transition-all focus:outline-none focus:ring-4 focus:ring-outline-variant/30" href="#areas-clave">
+          <a class="inline-flex items-center gap-2 bg-surface-container-high hover:bg-surface-container-highest text-on-surface font-label-md text-label-md px-6 py-4 rounded-xl transition-all focus:outline-none focus:ring-4 focus:ring-outline-variant/30" href="#actividades-cotidianas">
             <span class="material-symbols-outlined text-[20px]">explore</span>
             <span>Conoce Nuestras Áreas</span>
           </a>
@@ -338,110 +314,6 @@
         </div>
       </div>
 
-    </div>
-  </div>
-</section>
-<!-- GUÍA DE PREINSCRIPCIÓN Y FORMALIZACIÓN -->
-<section id="proceso-inscripcion" class="w-full py-12 md:py-16 px-6 lg:px-12 bg-surface-container-low">
-  <div class="max-w-7xl mx-auto flex flex-col gap-8">
-    <div class="flex flex-col items-center text-center gap-2">
-      <span class="font-label-md text-label-md text-secondary uppercase tracking-wider font-semibold">Preinscripción y formalización</span>
-      <h2 class="font-headline-lg text-headline-lg text-on-surface tracking-tight">¿Cómo realizar tu inscripción?</h2>
-      <p class="font-body-md text-body-md text-on-surface-variant max-w-3xl">
-        Completa estos pasos para iniciar el proceso y formalizar tu inscripción en CAIDVA.
-      </p>
-    </div>
-
-    <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
-      <article class="bg-surface-container-lowest p-6 rounded-2xl shadow-sm flex items-start gap-4">
-        <span class="w-10 h-10 rounded-xl bg-secondary-fixed text-secondary flex items-center justify-center shrink-0 font-headline-sm text-headline-sm font-bold">1</span>
-        <div class="flex flex-col gap-1">
-          <h3 class="font-headline-sm text-headline-sm text-on-surface font-bold">Completa la preinscripción</h3>
-          <p class="font-body-md text-body-md text-on-surface-variant">Llena el formulario en línea y adjunta los recaudos digitales que correspondan a la edad del estudiante.</p>
-        </div>
-      </article>
-
-      <article class="bg-surface-container-lowest p-6 rounded-2xl shadow-sm flex items-start gap-4">
-        <span class="w-10 h-10 rounded-xl bg-secondary-fixed text-secondary flex items-center justify-center shrink-0 font-headline-sm text-headline-sm font-bold">2</span>
-        <div class="flex flex-col gap-1">
-          <h3 class="font-headline-sm text-headline-sm text-on-surface font-bold">Espera la coordinación de la cita</h3>
-          <p class="font-body-md text-body-md text-on-surface-variant">El equipo de CAIDVA revisará la solicitud y se comunicará contigo para coordinar una cita.</p>
-        </div>
-      </article>
-
-      <article class="bg-surface-container-lowest p-6 rounded-2xl shadow-sm flex items-start gap-4">
-        <span class="w-10 h-10 rounded-xl bg-secondary-fixed text-secondary flex items-center justify-center shrink-0 font-headline-sm text-headline-sm font-bold">3</span>
-        <div class="flex flex-col gap-1">
-          <h3 class="font-headline-sm text-headline-sm text-on-surface font-bold">Asiste para formalizar</h3>
-          <p class="font-body-md text-body-md text-on-surface-variant">Acude a la cita asignada con las fotocopias de toda la documentación que adjuntaste en el formulario.</p>
-        </div>
-      </article>
-    </div>
-
-    <div class="bg-secondary-fixed p-5 sm:p-6 rounded-2xl flex items-start gap-3">
-      <span class="material-symbols-outlined text-secondary text-[24px] shrink-0" aria-hidden="true">info</span>
-      <p class="font-body-md text-body-md text-on-surface">
-        <strong>Importante:</strong> para formalizar la inscripción en la cita, lleva fotocopias físicas de todos los recaudos que enviaste en línea. La preinscripción digital inicia el proceso, pero no sustituye este paso presencial.
-      </p>
-    </div>
-
-    <div>
-      <h3 class="font-headline-md text-headline-md text-on-surface font-bold text-center mb-5">Recaudos que debes preparar</h3>
-      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <article class="bg-surface-container-lowest p-6 sm:p-8 rounded-3xl shadow-sm">
-          <div class="flex items-center gap-3 mb-5">
-            <span class="w-11 h-11 rounded-xl bg-secondary-fixed text-secondary flex items-center justify-center">
-              <span class="material-symbols-outlined text-[24px]" aria-hidden="true">person</span>
-            </span>
-            <div>
-              <h4 class="font-headline-sm text-headline-sm text-on-surface font-bold">Documentación del alumno</h4>
-              <p class="font-label-sm text-label-sm text-on-surface-variant">Requerida para todas las edades</p>
-            </div>
-          </div>
-          <ul class="flex flex-col gap-3 font-body-md text-body-md text-on-surface-variant">
-            <li class="flex items-start gap-2"><span class="material-symbols-outlined text-secondary text-[20px]" aria-hidden="true">check_circle</span><span>Foto reciente del alumno.</span></li>
-            <li class="flex items-start gap-2"><span class="material-symbols-outlined text-secondary text-[20px]" aria-hidden="true">check_circle</span><span>Copia de la cédula de identidad.</span></li>
-            <li class="flex items-start gap-2"><span class="material-symbols-outlined text-secondary text-[20px]" aria-hidden="true">check_circle</span><span>Partida de nacimiento.</span></li>
-            <li class="flex items-start gap-2"><span class="material-symbols-outlined text-secondary text-[20px]" aria-hidden="true">check_circle</span><span>Copia del informe oftalmológico.</span></li>
-            <li class="flex items-start gap-2"><span class="material-symbols-outlined text-secondary text-[20px]" aria-hidden="true">check_circle</span><span>Copia del carné de discapacidad, si posee.</span></li>
-          </ul>
-        </article>
-
-        <article class="bg-surface-container-lowest p-6 sm:p-8 rounded-3xl shadow-sm">
-          <div class="flex items-center gap-3 mb-5">
-            <span class="w-11 h-11 rounded-xl bg-secondary-fixed text-secondary flex items-center justify-center">
-              <span class="material-symbols-outlined text-[24px]" aria-hidden="true">family_restroom</span>
-            </span>
-            <div>
-              <h4 class="font-headline-sm text-headline-sm text-on-surface font-bold">Requisitos según la edad</h4>
-              <p class="font-label-sm text-label-sm text-on-surface-variant">Documentación adicional para NNA</p>
-            </div>
-          </div>
-          <div class="flex flex-col gap-4">
-            <div class="p-4 rounded-xl bg-surface-container-low">
-              <h5 class="font-label-md text-label-md text-on-surface font-bold mb-2">Si es Niño, Niña o Adolescente (NNA)</h5>
-              <ul class="flex flex-col gap-2 font-body-md text-body-md text-on-surface-variant">
-                <li class="flex items-start gap-2"><span class="material-symbols-outlined text-secondary text-[20px]" aria-hidden="true">check_circle</span><span>Foto reciente del representante.</span></li>
-                <li class="flex items-start gap-2"><span class="material-symbols-outlined text-secondary text-[20px]" aria-hidden="true">check_circle</span><span>Copia de la cédula de identidad del representante.</span></li>
-              </ul>
-              <p class="font-body-md text-body-md text-on-surface-variant mt-3">
-                Si quien realiza el registro no es familiar con filiación directa, también debe adjuntar la Autorización del Consejo de Protección.
-              </p>
-            </div>
-            <div class="p-4 rounded-xl bg-surface-container-low">
-              <h5 class="font-label-md text-label-md text-on-surface font-bold mb-1">Si es mayor de edad</h5>
-              <p class="font-body-md text-body-md text-on-surface-variant">Debe presentar los recaudos del alumno indicados; no se solicita documentación del representante.</p>
-            </div>
-          </div>
-        </article>
-      </div>
-    </div>
-
-    <div class="flex justify-center">
-      <a href="{{ url_for('registro') }}" class="inline-flex items-center gap-2 bg-secondary hover:bg-on-secondary-fixed-variant text-on-secondary font-label-md text-label-md px-7 py-3.5 rounded-xl transition-all shadow-sm focus:outline-none focus:ring-4 focus:ring-secondary/30">
-        <span class="material-symbols-outlined text-[20px]" aria-hidden="true">how_to_reg</span>
-        <span>Iniciar preinscripción</span>
-      </a>
     </div>
   </div>
 </section>
@@ -1113,6 +985,105 @@
       </div>
     </section>
 
+    <!-- GUÍA DE PREINSCRIPCIÓN Y FORMALIZACIÓN -->
+    <section id="proceso-inscripcion" class="w-full py-12 md:py-16 px-6 lg:px-12 bg-surface-container-low">
+      <div class="max-w-7xl mx-auto flex flex-col gap-8">
+        <div class="flex flex-col items-center text-center gap-2">
+          <span class="font-label-md text-label-md text-secondary uppercase tracking-wider font-semibold">Preinscripción y formalización</span>
+          <h2 class="font-headline-lg text-headline-lg text-on-surface tracking-tight">¿Cómo realizar tu inscripción?</h2>
+          <p class="font-body-md text-body-md text-on-surface-variant max-w-3xl">
+            Completa estos pasos para iniciar el proceso y formalizar tu inscripción en CAIDVA.
+          </p>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <article class="bg-surface-container-lowest p-6 rounded-2xl shadow-sm flex items-start gap-4">
+            <span class="w-10 h-10 rounded-xl bg-secondary-fixed text-secondary flex items-center justify-center shrink-0 font-headline-sm text-headline-sm font-bold">1</span>
+            <div class="flex flex-col gap-1">
+              <h3 class="font-headline-sm text-headline-sm text-on-surface font-bold">Completa la preinscripción</h3>
+              <p class="font-body-md text-body-md text-on-surface-variant">Llena el formulario en línea y adjunta los recaudos digitales que correspondan a la edad del estudiante.</p>
+            </div>
+          </article>
+
+          <article class="bg-surface-container-lowest p-6 rounded-2xl shadow-sm flex items-start gap-4">
+            <span class="w-10 h-10 rounded-xl bg-secondary-fixed text-secondary flex items-center justify-center shrink-0 font-headline-sm text-headline-sm font-bold">2</span>
+            <div class="flex flex-col gap-1">
+              <h3 class="font-headline-sm text-headline-sm text-on-surface font-bold">Espera la coordinación de la cita</h3>
+              <p class="font-body-md text-body-md text-on-surface-variant">El equipo de CAIDVA revisará la solicitud y se comunicará contigo para coordinar una cita.</p>
+            </div>
+          </article>
+
+          <article class="bg-surface-container-lowest p-6 rounded-2xl shadow-sm flex items-start gap-4">
+            <span class="w-10 h-10 rounded-xl bg-secondary-fixed text-secondary flex items-center justify-center shrink-0 font-headline-sm text-headline-sm font-bold">3</span>
+            <div class="flex flex-col gap-1">
+              <h3 class="font-headline-sm text-headline-sm text-on-surface font-bold">Asiste para formalizar</h3>
+              <p class="font-body-md text-body-md text-on-surface-variant">Acude a la cita asignada con las fotocopias de toda la documentación que adjuntaste en el formulario.</p>
+            </div>
+          </article>
+        </div>
+
+        <div class="bg-secondary-fixed p-5 sm:p-6 rounded-2xl flex items-start gap-3">
+          <span class="material-symbols-outlined text-secondary text-[24px] shrink-0" aria-hidden="true">info</span>
+          <p class="font-body-md text-body-md text-on-surface">
+            <strong>Importante:</strong> para formalizar la inscripción en la cita, lleva fotocopias físicas de todos los recaudos que enviaste en línea. La preinscripción digital inicia el proceso, pero no sustituye este paso presencial.
+          </p>
+        </div>
+
+        <div>
+          <h3 class="font-headline-md text-headline-md text-on-surface font-bold text-center mb-5">Recaudos que debes preparar</h3>
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <article class="bg-surface-container-lowest p-6 sm:p-8 rounded-3xl shadow-sm">
+              <div class="flex items-center gap-3 mb-5">
+                <span class="w-11 h-11 rounded-xl bg-secondary-fixed text-secondary flex items-center justify-center">
+                  <span class="material-symbols-outlined text-[24px]" aria-hidden="true">person</span>
+                </span>
+                <div>
+                  <h4 class="font-headline-sm text-headline-sm text-on-surface font-bold">Documentación del alumno</h4>
+                  <p class="font-label-sm text-label-sm text-on-surface-variant">Requerida para todas las edades</p>
+                </div>
+              </div>
+              <ul class="flex flex-col gap-3 font-body-md text-body-md text-on-surface-variant">
+                <li class="flex items-start gap-2"><span class="material-symbols-outlined text-secondary text-[20px]" aria-hidden="true">check_circle</span><span>Foto reciente del alumno.</span></li>
+                <li class="flex items-start gap-2"><span class="material-symbols-outlined text-secondary text-[20px]" aria-hidden="true">check_circle</span><span>Copia de la cédula de identidad.</span></li>
+                <li class="flex items-start gap-2"><span class="material-symbols-outlined text-secondary text-[20px]" aria-hidden="true">check_circle</span><span>Partida de nacimiento.</span></li>
+                <li class="flex items-start gap-2"><span class="material-symbols-outlined text-secondary text-[20px]" aria-hidden="true">check_circle</span><span>Copia del informe oftalmológico.</span></li>
+                <li class="flex items-start gap-2"><span class="material-symbols-outlined text-secondary text-[20px]" aria-hidden="true">check_circle</span><span>Copia del carné de discapacidad, si posee.</span></li>
+              </ul>
+            </article>
+
+            <article class="bg-surface-container-lowest p-6 sm:p-8 rounded-3xl shadow-sm">
+              <div class="flex items-center gap-3 mb-5">
+                <span class="w-11 h-11 rounded-xl bg-secondary-fixed text-secondary flex items-center justify-center">
+                  <span class="material-symbols-outlined text-[24px]" aria-hidden="true">family_restroom</span>
+                </span>
+                <div>
+                  <h4 class="font-headline-sm text-headline-sm text-on-surface font-bold">Requisitos según la edad</h4>
+                  <p class="font-label-sm text-label-sm text-on-surface-variant">Documentación adicional para NNA</p>
+                </div>
+              </div>
+              <div class="flex flex-col gap-4">
+                <div class="p-4 rounded-xl bg-surface-container-low">
+                  <h5 class="font-label-md text-label-md text-on-surface font-bold mb-2">Si es Niño, Niña o Adolescente (NNA)</h5>
+                  <ul class="flex flex-col gap-2 font-body-md text-body-md text-on-surface-variant">
+                    <li class="flex items-start gap-2"><span class="material-symbols-outlined text-secondary text-[20px]" aria-hidden="true">check_circle</span><span>Foto reciente del representante.</span></li>
+                    <li class="flex items-start gap-2"><span class="material-symbols-outlined text-secondary text-[20px]" aria-hidden="true">check_circle</span><span>Copia de la cédula de identidad del representante.</span></li>
+                  </ul>
+                  <p class="font-body-md text-body-md text-on-surface-variant mt-3">
+                    Si quien realiza el registro no es familiar con filiación directa, también debe adjuntar la Autorización del Consejo de Protección.
+                  </p>
+                </div>
+                <div class="p-4 rounded-xl bg-surface-container-low">
+                  <h5 class="font-label-md text-label-md text-on-surface font-bold mb-1">Si es mayor de edad</h5>
+                  <p class="font-body-md text-body-md text-on-surface-variant">Debe presentar los recaudos del alumno indicados; no se solicita documentación del representante.</p>
+                </div>
+              </div>
+            </article>
+          </div>
+        </div>
+
+      </div>
+    </section>
+
     <!-- LLAMADO A LA ACCIÓN (CTA FINAL) Y CONTACTO DIRECTO -->
     <section class="w-full py-20 bg-surface relative overflow-hidden">
       <div class="max-w-7xl mx-auto px-6 lg:px-12 relative z-10">
@@ -1130,7 +1101,7 @@
             </p>
 
             <div class="flex flex-wrap items-center gap-4 pt-4">
-              <a class="inline-flex items-center gap-2 bg-on-secondary-container hover:bg-surface-bright text-secondary font-headline-sm text-headline-sm px-8 py-4 rounded-xl transition-all shadow-md focus:outline-none focus:ring-4 focus:ring-on-secondary-container/40" data-path="preinscripcion-en-linea" href="#">
+              <a class="inline-flex items-center gap-2 bg-on-secondary-container hover:bg-surface-bright text-secondary font-headline-sm text-headline-sm px-8 py-4 rounded-xl transition-all shadow-md focus:outline-none focus:ring-4 focus:ring-on-secondary-container/40" data-path="preinscripcion-en-linea" href="{{ url_for('registro') }}">
                 <span class="material-symbols-outlined text-[22px]">assignment_turned_in</span>
                 <span>Iniciar preinscripción</span>
               </a>
@@ -1211,7 +1182,7 @@
         <nav class="flex flex-col items-center gap-2 font-body-md text-body-md">
           <a class="text-on-surface-variant hover:text-on-surface transition-colors" data-path="inicio" href="#">Inicio</a>
           <a class="text-on-surface-variant hover:text-on-surface transition-colors" data-path="nosotros" href="#">Acerca de CAIDVA</a>
-          <a class="text-on-surface-variant hover:text-on-surface transition-colors" data-path="preinscripcion-en-linea" href="#">Preinscripción de estudiantes</a>
+          <a class="text-on-surface-variant hover:text-on-surface transition-colors" data-path="preinscripcion-en-linea" href="{{ url_for('registro') }}">Preinscripción de estudiantes</a>
           <a class="text-on-surface-variant hover:text-on-surface transition-colors" data-path="portal-de-acceso" href="#">Portal de Acceso Administrativo</a>
         </nav>
       </div>
@@ -1253,6 +1224,47 @@
 
   </div>
 </footer>
+
+<script>
+  (() => {
+    const navigation = document.querySelector('header nav[data-active-classes]');
+    if (!navigation) return;
+
+    const links = Array.from(navigation.querySelectorAll('a[href^="#"]'));
+    const activeClasses = navigation.dataset.activeClasses
+      .split(/\s+/)
+      .filter(Boolean);
+
+    const setActiveLink = (activeLink) => {
+      links.forEach((link) => {
+        activeClasses.forEach((className) => {
+          link.classList.toggle(className, link === activeLink);
+        });
+
+        if (link === activeLink) {
+          link.setAttribute('aria-current', 'page');
+        } else {
+          link.removeAttribute('aria-current');
+        }
+      });
+    };
+
+    links.forEach((link) => {
+      link.addEventListener('click', () => setActiveLink(link));
+    });
+
+    const syncActiveLink = () => {
+      const currentLink = links.find(
+        (link) => link.getAttribute('href') === window.location.hash
+      );
+      const homeLink = links.find((link) => link.getAttribute('href') === '#');
+      setActiveLink(currentLink || homeLink);
+    };
+
+    window.addEventListener('hashchange', syncActiveLink);
+    syncActiveLink();
+  })();
+</script>
 
 </body>
 </html>

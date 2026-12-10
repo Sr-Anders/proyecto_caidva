@@ -6,6 +6,52 @@
   gap: 0.5rem;
 }
 
+.review-actions--grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(10rem, 1fr));
+  grid-template-areas:
+    "documents approve"
+    "whatsapp deny"
+    "notification archive";
+  align-items: stretch;
+}
+
+.review-actions--grid .review-actions__documents {
+  grid-area: documents;
+}
+
+.review-actions--grid .review-actions__whatsapp {
+  grid-area: whatsapp;
+}
+
+.review-actions--grid .review-actions__approve {
+  grid-area: approve;
+}
+
+.review-actions--grid .review-actions__deny {
+  grid-area: deny;
+}
+
+.review-actions--grid .review-actions__notification {
+  grid-area: notification;
+}
+
+.review-actions--grid .review-actions__archive {
+  grid-area: archive;
+}
+
+.review-actions--grid form {
+  display: flex;
+  width: 100%;
+}
+
+.review-actions--grid > .review-action,
+.review-actions--grid form .review-action,
+.review-actions--grid form .review-notification--pending,
+.review-actions--grid > .review-notification {
+  width: 100%;
+}
+
 .review-actions form {
   display: inline-flex;
   margin: 0;

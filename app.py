@@ -161,6 +161,32 @@ db_config = {
 def get_db():
     return mysql.connector.connect(**db_config)
 
+
+def _get_sidebar_counts(cursor):
+    cursor.execute(
+        """SELECT
+               COUNT(CASE WHEN Archivado = 0 AND EstadoAlum = 'Aprobado' THEN 1 END) AS total_matriculados,
+               COUNT(CASE WHEN Archivado = 0 AND EstadoAlum = 'Pendiente' THEN 1 END) AS total_pendientes,
+               COUNT(CASE WHEN Archivado = 0 AND EstadoAlum IN ('En Revisión', 'En revisión') THEN 1 END) AS total_revision,
+               COUNT(CASE WHEN Archivado = 0 AND EstadoAlum = 'Denegado' THEN 1 END) AS total_denegados,
+               COUNT(CASE WHEN Archivado = 1 THEN 1 END) AS total_archivados,
+               (SELECT COUNT(*) FROM usuario WHERE rol = %s) AS total_empleados
+           FROM alumno""",
+        (EMPLOYEE_ROLE,),
+    )
+    counts = cursor.fetchone()
+    if counts is None:
+        raise RuntimeError('No se pudieron calcular los contadores de navegación.')
+    return {
+        'total_matriculados': counts['total_matriculados'],
+        'total_pendientes': counts['total_pendientes'],
+        'total_revision': counts['total_revision'],
+        'total_denegados': counts['total_denegados'],
+        'total_archivados': counts['total_archivados'],
+        'total_empleados': counts['total_empleados'],
+    }
+
+
 def _resolve_document_file(stored_path):
     if not stored_path:
         return None
@@ -323,6 +349,7 @@ def administrar_empleados():
             (EMPLOYEE_ROLE,),
         )
         empleados = cursor.fetchall()
+        sidebar_counts = _get_sidebar_counts(cursor)
     finally:
         cursor.close()
         conn.close()
@@ -331,6 +358,7 @@ def administrar_empleados():
         'empleados.html',
         empleados=empleados,
         csrf_token=_employee_management_csrf_token(),
+        sidebar_counts=sidebar_counts,
     )
 
 
@@ -382,6 +410,52 @@ def registro():
         if es_nna == 'si' and familiar_directo not in {'si', 'no'}:
             flash('Indique si quien registra es familiar con filiación directa.', 'warning')
             return render_template('registro.html')
+
+        estudia_actualmente = request.form.get('estudia_actualmente')
+        if estudia_actualmente not in {'si', 'no'}:
+            flash('Indique si el estudiante actualmente está estudiando.', 'warning')
+            return render_template('registro.html')
+
+        nombre_instituto = None
+        telefono_instituto = None
+        direccion_instituto = None
+        nivel_educativo = None
+        if estudia_actualmente == 'si':
+            nombre_instituto = request.form.get('nombre_instituto', '').strip()
+            telefono_instituto = request.form.get('telefono_instituto', '').strip()
+            direccion_instituto = request.form.get('direccion_instituto', '').strip()
+            nivel_educativo = request.form.get('nivel_educativo', '').strip()
+
+            for label, value, max_length in (
+                ('el nombre del instituto', nombre_instituto, 150),
+                ('el teléfono del instituto', telefono_instituto, 50),
+                ('la dirección del instituto', direccion_instituto, 255),
+            ):
+                if not value:
+                    flash(f'Ingrese {label}.', 'warning')
+                    return render_template('registro.html')
+                if len(value) > max_length:
+                    flash(
+                        f'No exceda el máximo de {max_length} caracteres para {label}.',
+                        'warning'
+                    )
+                    return render_template('registro.html')
+
+            if (
+                not re.fullmatch(r'[0-9+() -]+', telefono_instituto)
+                or not 7 <= len(re.sub(r'\D', '', telefono_instituto)) <= 15
+            ):
+                flash('Ingrese un teléfono válido para el instituto.', 'warning')
+                return render_template('registro.html')
+
+            if nivel_educativo not in {
+                'Educación Inicial',
+                'Educación Primaria',
+                'Educación Media',
+                'Educación Universitaria',
+            }:
+                flash('Seleccione un nivel educativo válido.', 'warning')
+                return render_template('registro.html')
 
         correo_alum = request.form.get('correo_alum', '').strip()
         if (
@@ -516,9 +590,20 @@ def registro():
 
             # 2. Guardar los datos del estudiante
             cursor.execute("""
-                INSERT INTO alumno (NomAlum, ApeAlum, CedAlum, EsNNA, CodInsEdu, FecNacAlum, GradoConAlum, InfMedAlum, NumTelAlum, CorreoAlum, DirAlum, AceptaWhatsApp)
-                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
-            """, (nombres_alum, apellidos_alum, ced_alum, es_nna == 'si', cod_ins_edu, fec_nac, grado_con_alum, inf_med_path, tel_alum, correo_alum, direccion_alum, acepta_whatsapp))
+                INSERT INTO alumno (
+                    NomAlum, ApeAlum, CedAlum, EsNNA, CodInsEdu, FecNacAlum,
+                    GradoConAlum, InfMedAlum, NumTelAlum, CorreoAlum, DirAlum,
+                    AceptaWhatsApp, EstudiaActualmente, NombreInstituto,
+                    TelefonoInstituto, DireccionInstituto, NivelEducativo
+                )
+                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+            """, (
+                nombres_alum, apellidos_alum, ced_alum, es_nna == 'si',
+                cod_ins_edu, fec_nac, grado_con_alum, inf_med_path, tel_alum,
+                correo_alum, direccion_alum, acepta_whatsapp,
+                estudia_actualmente == 'si', nombre_instituto, telefono_instituto,
+                direccion_instituto, nivel_educativo,
+            ))
             for field, file_path in stored_paths.items():
                 cursor.execute(
                     """INSERT INTO alumno_documentos (CedAlum, TipoDocumento, RutaDocumento)
@@ -578,10 +663,11 @@ def dashboard():
         res_denegados = cursor.fetchone()
         total_denegados = res_denegados['total_den'] if res_denegados else 0
 
+        sidebar_counts = _get_sidebar_counts(cursor)
         cursor.close()
         conn.close()
 
-        return render_template('dashboard.html', alumnos=alumnos, total_matriculados=total_matriculados, total_pendientes=total_pendientes, total_revision=total_revision, total_denegados=total_denegados)
+        return render_template('dashboard.html', alumnos=alumnos, total_matriculados=total_matriculados, total_pendientes=total_pendientes, total_revision=total_revision, total_denegados=total_denegados, sidebar_counts=sidebar_counts)
     
     return redirect(url_for('login'))
 
@@ -613,10 +699,11 @@ def pre_registros():
         res_denegados = cursor.fetchone()
         total_denegados = res_denegados['total_den'] if res_denegados else 0
 
+        sidebar_counts = _get_sidebar_counts(cursor)
         cursor.close()
         conn.close()
 
-        return render_template('pre_registros.html', alumnos=alumnos_pendientes, total_pendientes=total_pendientes, total_matriculados=total_matriculados, total_revision=total_revision, total_denegados=total_denegados)
+        return render_template('pre_registros.html', alumnos=alumnos_pendientes, total_pendientes=total_pendientes, total_matriculados=total_matriculados, total_revision=total_revision, total_denegados=total_denegados, sidebar_counts=sidebar_counts)
 
     return redirect(url_for('login'))
 
@@ -727,10 +814,15 @@ def archivados():
                ORDER BY ApeAlum, NomAlum"""
         )
         alumnos_archivados = cursor.fetchall()
+        sidebar_counts = _get_sidebar_counts(cursor)
     finally:
         cursor.close()
         conn.close()
-    return render_template('archivados.html', alumnos=alumnos_archivados)
+    return render_template(
+        'archivados.html',
+        alumnos=alumnos_archivados,
+        sidebar_counts=sidebar_counts,
+    )
 
 @app.route('/en_revision')
 def en_revision():
@@ -758,12 +850,13 @@ def en_revision():
         res_denegados = cursor.fetchone()
         total_denegados = res_denegados['total_den'] if res_denegados else 0
 
+        sidebar_counts = _get_sidebar_counts(cursor)
         cursor.close()
         conn.close()
         for alumno in alumnos_en_revision:
             alumno['WhatsAppUrl'] = create_whatsapp_url(alumno)
 
-        return render_template('en_revision.html', alumnos=alumnos_en_revision, total_revision=total_revision, total_pendientes=total_pendientes, total_matriculados=total_matriculados, total_denegados=total_denegados)
+        return render_template('en_revision.html', alumnos=alumnos_en_revision, total_revision=total_revision, total_pendientes=total_pendientes, total_matriculados=total_matriculados, total_denegados=total_denegados, sidebar_counts=sidebar_counts)
     return redirect(url_for('login'))
 
 @app.route('/denegados')
@@ -791,9 +884,10 @@ def denegados():
         cursor.execute("SELECT COUNT(*) AS total_rev FROM alumno WHERE Archivado = 0 AND EstadoAlum = 'En revisión'")
         res_revision = cursor.fetchone()
         total_revision = res_revision['total_rev'] if res_revision else 0
+        sidebar_counts = _get_sidebar_counts(cursor)
         cursor.close()
         conn.close()
-        return render_template('denegados.html', alumnos=alumnos_denegados, total_denegados=total_denegados, total_pendientes=total_pendientes, total_matriculados=total_matriculados, total_revision=total_revision)
+        return render_template('denegados.html', alumnos=alumnos_denegados, total_denegados=total_denegados, total_pendientes=total_pendientes, total_matriculados=total_matriculados, total_revision=total_revision, sidebar_counts=sidebar_counts)
     return redirect(url_for('login'))
 
 @app.route('/admin/alumnos/<cedula>/documentos')
