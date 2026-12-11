@@ -197,7 +197,7 @@ class AdminArchivingTests(unittest.TestCase):
         self.assertIn('/revision/notificacion-whatsapp/V-123', page)
         self.assertNotIn('/admin/empleados', page)
         action_labels = (
-            'Ver documentos',
+            'Ver perfil',
             'Abrir WhatsApp',
             'Aceptar',
             'Denegar',
@@ -341,7 +341,7 @@ class AdminArchivingTests(unittest.TestCase):
         page = response.get_data(as_text=True)
         self.assertEqual(response.status_code, 200)
         self.assertIn('Ana', page)
-        self.assertIn('/admin/alumnos/V-123/documentos', page)
+        self.assertIn('/admin/alumnos/V-123/perfil', page)
         self.assertIn('/admin/alumnos/V-123/restaurar', page)
 
     def test_active_admin_lists_exclude_archived_students(self):

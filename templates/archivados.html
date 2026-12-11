@@ -200,9 +200,9 @@
                   </td>
                   <td class="py-3.5 px-5 text-center">
                     <div class="review-actions">
-                      <a class="review-action review-action--documents" href="{{ url_for('documentos_alumno', cedula=alumno.CedAlum, volver='archivados') }}">
-                        <span class="material-symbols-outlined" aria-hidden="true">folder_open</span>
-                        Ver documentos
+                      <a class="review-action review-action--profile" href="{{ url_for('perfil_alumno', cedula=alumno.CedAlum, volver='archivados') }}">
+                        <span class="material-symbols-outlined" aria-hidden="true">account_box</span>
+                        Ver perfil
                       </a>
                       {% if session.get('rol') in ['administrador', 'empleado'] %}
                         <form action="{{ url_for('restaurar_alumno', cedula=alumno.CedAlum) }}" method="POST" onsubmit="return confirm('¿Restaurar este expediente a las listas activas?');">

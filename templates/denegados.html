@@ -315,10 +315,8 @@
                 <th class="py-3.5 px-5 text-center font-semibold text-slate-600 tracking-wider" scope="col">Nombres</th>
                 <th class="py-3.5 px-4 text-center font-semibold text-slate-600 tracking-wider" scope="col">Apellidos</th>
                 <th class="py-3.5 px-4 text-center" scope="col">Cédula de identidad</th>
-                <th class="py-3.5 px-4 text-center" scope="col">Edad / Nacimiento</th>
-                <th class="py-3.5 px-4 text-center" scope="col">Teléfono de Contacto</th>
                 <th class="py-3.5 px-4 text-center" scope="col">Estado Expediente</th>
-                <th class="py-3.5 px-4 text-center" scope="col">Documentación</th>
+                <th class="py-3.5 px-4 text-center" scope="col">Acciones</th>
               </tr>
             </thead>
             <tbody class="divide-y divide-slate-100 bg-white" id="alumnos-table-body">
@@ -327,19 +325,17 @@
                   <td class="py-3.5 px-5 text-center text-sm text-slate-700">{{ alumno.NomAlum }}</td>
                   <td class="py-3.5 px-4 text-center text-sm text-slate-700">{{ alumno.ApeAlum }}</td>
                   <td class="py-3.5 px-4 text-center text-sm text-slate-700">{{ alumno.CedAlum }}</td>
-                  <td class="py-3.5 px-4 text-center text-sm text-slate-700">{{ alumno.FecNacAlum }}</td>
-                  <td class="py-3.5 px-4 text-center text-sm text-slate-700">{{ alumno.NumTelAlum }}</td>
                   <td class="py-3.5 px-4 text-center text-sm text-slate-700">
-                    <span class="inline-flex items-center gap-x-1.5 py-1.5 px-3 rounded-full text-xs font-medium bg-green-100 text-green-800">
-                      <span class="w-2 h-2 rounded-full bg-green-500"></span>
-                      Activo
+                    <span class="inline-flex items-center gap-x-1.5 py-1.5 px-3 rounded-full text-xs font-medium bg-rose-100 text-rose-800">
+                      <span class="w-2 h-2 rounded-full bg-rose-500"></span>
+                      {{ alumno.EstadoAlum }}
                     </span>
                   </td>
                   <td class="py-3.5 px-4 text-center text-sm text-slate-700">
                     <div class="review-actions">
-                      <a class="review-action review-action--documents" href="{{ url_for('documentos_alumno', cedula=alumno.CedAlum, volver='denegados') }}">
-                        <span class="material-symbols-outlined" aria-hidden="true">folder_open</span>
-                        Ver documentos
+                      <a class="review-action review-action--profile" href="{{ url_for('perfil_alumno', cedula=alumno.CedAlum, volver='denegados') }}">
+                        <span class="material-symbols-outlined" aria-hidden="true">account_box</span>
+                        Ver perfil
                       </a>
                       {% if session.get('rol') in ['administrador', 'empleado'] %}
                         <form action="{{ url_for('archivar_alumno', cedula=alumno.CedAlum) }}" method="POST" onsubmit="return confirm('¿Archivar este expediente? Se ocultará de las listas activas, pero podrá restaurarlo desde Archivados.');">

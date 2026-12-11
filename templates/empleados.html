@@ -201,7 +201,8 @@
             <table class="min-w-full text-left text-sm text-slate-700">
               <thead class="bg-slate-50 text-xs uppercase tracking-wider text-slate-500">
                 <tr>
-                  <th class="px-4 py-3.5" scope="col">Empleado</th>
+                  <th class="px-4 py-3.5" scope="col">Nombre</th>
+                  <th class="px-4 py-3.5" scope="col">Correo electrónico</th>
                   <th class="px-4 py-3.5" scope="col">Estado</th>
                   <th class="px-4 py-3.5 text-center" scope="col">Acción</th>
                 </tr>
@@ -209,10 +210,8 @@
               <tbody class="divide-y divide-slate-100">
                 {% for empleado in empleados %}
                   <tr class="searchable-row hover:bg-slate-50/80">
-                    <td class="px-4 py-4">
-                      <p class="font-semibold text-slate-800">{{ empleado.nombre }}</p>
-                      <p class="mt-0.5 text-xs text-slate-500">{{ empleado.correo }}</p>
-                    </td>
+                    <td class="px-4 py-4 font-semibold text-slate-800">{{ empleado.nombre }}</td>
+                    <td class="px-4 py-4 text-slate-600">{{ empleado.correo }}</td>
                     <td class="px-4 py-4">
                       {% if empleado.activo %}
                         <span class="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700">
@@ -248,7 +247,7 @@
                   </tr>
                 {% else %}
                   <tr>
-                    <td class="px-4 py-10 text-center" colspan="3">
+                    <td class="px-4 py-10 text-center" colspan="4">
                       <div class="mx-auto mb-3 flex h-11 w-11 items-center justify-center rounded-full bg-slate-100 text-slate-400">
                         <span class="material-symbols-outlined" aria-hidden="true">group_off</span>
                       </div>

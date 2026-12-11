@@ -18,7 +18,7 @@ class FakeDocumentCursor:
     def execute(self, query, params=()):
         if 'FROM alumno AS a' in query:
             self.result = self.requested_document
-        elif 'SELECT CedAlum, NomAlum, ApeAlum, InfMedAlum' in query:
+        elif 'SELECT * FROM alumno WHERE CedAlum' in query:
             self.result = self.student
         elif 'FROM alumno_documentos' in query:
             self.results = self.documents
@@ -64,11 +64,13 @@ class AdminDocumentTests(unittest.TestCase):
 
     def test_document_views_redirect_non_admins_without_querying_database(self):
         with patch.object(app_module, 'get_db', side_effect=AssertionError('Database must not be queried')):
+            profile_response = self.client.get('/admin/alumnos/V-123/perfil')
             response = self.client.get('/admin/alumnos/V-123/documentos')
             file_response = self.client.get(
                 '/admin/alumnos/V-123/documentos/foto_alumno'
             )
 
+        self.assertEqual(profile_response.status_code, 302)
         self.assertEqual(response.status_code, 302)
         self.assertEqual(file_response.status_code, 302)
         self.assertIn('/login', response.headers['Location'])
@@ -114,6 +116,19 @@ class AdminDocumentTests(unittest.TestCase):
                     'NomAlum': 'Ana',
                     'ApeAlum': 'Pérez',
                     'InfMedAlum': str(report_path),
+                    'FecNacAlum': None,
+                    'EsNNA': 0,
+                    'NumTelAlum': '0414-1234567',
+                    'CorreoAlum': 'ana@example.com',
+                    'DirAlum': 'Barcelona',
+                    'AceptaWhatsApp': 1,
+                    'EstudiaActualmente': 1,
+                    'NombreInstituto': 'Escuela CAIDVA',
+                    'TelefonoInstituto': '0281-1234567',
+                    'DireccionInstituto': 'Barcelona, Anzoátegui',
+                    'NivelEducativo': 'Educación Primaria',
+                    'EstadoAlum': 'Pendiente',
+                    'Archivado': 0,
                 },
                 documents=[{
                     'TipoDocumento': 'foto_alumno',
@@ -123,8 +138,21 @@ class AdminDocumentTests(unittest.TestCase):
 
             with patch.object(app_module, 'get_db', return_value=connection):
                 response = self.client.get(
-                    '/admin/alumnos/V-123/documentos?volver=pre_registros'
+                    '/admin/alumnos/V-123/perfil?volver=pre_registros'
                 )
+
+            legacy_page_connection = FakeDocumentConnection(
+                student={
+                    'CedAlum': 'V-123',
+                    'NomAlum': 'Ana',
+                    'ApeAlum': 'Pérez',
+                    'InfMedAlum': None,
+                    'EsNNA': 0,
+                    'EstadoAlum': 'Aprobado',
+                },
+            )
+            with patch.object(app_module, 'get_db', return_value=legacy_page_connection):
+                legacy_page_response = self.client.get('/admin/alumnos/V-123/documentos')
 
             legacy_connection = FakeDocumentConnection(
                 requested_document={
@@ -143,9 +171,13 @@ class AdminDocumentTests(unittest.TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertIn('Foto reciente del alumno', page)
         self.assertIn('Copia del informe oftalmológico', page)
+        self.assertIn('Perfil del estudiante', page)
+        self.assertIn('Escuela CAIDVA', page)
+        self.assertIn('Educación Primaria', page)
         self.assertIn('/admin/alumnos/V-123/documentos/foto_alumno', page)
         self.assertIn('/admin/alumnos/V-123/documentos/informe_oftalmologico', page)
         self.assertIn('href="/pre_registros"', page)
+        self.assertEqual(legacy_page_response.status_code, 200)
         self.assertEqual(legacy_response.status_code, 200)
         self.assertEqual(legacy_body, b'report-content')
 
@@ -160,6 +192,10 @@ class AdminDocumentTests(unittest.TestCase):
                 'NomAlum': 'Ana',
                 'ApeAlum': 'Pérez',
                 'InfMedAlum': None,
+                'FecNacAlum': None,
+                'EsNNA': 0,
+                'EstadoAlum': 'Aprobado',
+                'Archivado': 0,
             }
             documents = [{
                 'TipoDocumento': 'foto_alumno',
@@ -171,7 +207,7 @@ class AdminDocumentTests(unittest.TestCase):
                 'get_db',
                 return_value=FakeDocumentConnection(student=student, documents=documents),
             ):
-                page_response = self.client.get('/admin/alumnos/V-123/documentos')
+                page_response = self.client.get('/admin/alumnos/V-123/perfil')
 
             with patch.object(
                 app_module,

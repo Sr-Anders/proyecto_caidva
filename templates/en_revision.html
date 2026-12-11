@@ -326,7 +326,6 @@
                 <th class="py-3.5 px-5 text-center font-semibold text-slate-600 tracking-wider" scope="col">Nombres</th>
                 <th class="py-3.5 px-4 text-center font-semibold text-slate-600 tracking-wider" scope="col">Apellidos</th>
                 <th class="py-3.5 px-4 text-center" scope="col">Cédula de identidad</th>
-                <th class="py-3.5 px-4 text-center" scope="col">Edad / Nacimiento</th>
                 <th class="py-3.5 px-4 text-center" scope="col">Teléfono de Contacto</th>
                 <th class="py-3.5 px-4 text-center" scope="col">Cita de revisión</th>
                 <th class="py-3.5 px-4 text-center" scope="col">Acciones</th>
@@ -338,7 +337,6 @@
                   <td class="py-3.5 px-5 text-center text-sm text-slate-700">{{ alumno.NomAlum }}</td>
                   <td class="py-3.5 px-4 text-center text-sm text-slate-700">{{ alumno.ApeAlum }}</td>
                   <td class="py-3.5 px-4 text-center text-sm text-slate-700">{{ alumno.CedAlum }}</td>
-                  <td class="py-3.5 px-4 text-center text-sm text-slate-700">{{ alumno.FecNacAlum }}</td>
                   <td class="py-3.5 px-4 text-center text-sm text-slate-700">{{ alumno.NumTelAlum }}</td>
                   <td class="py-3.5 px-4 text-center text-sm text-slate-700">
                     {% if alumno.FechaCitaRevision %}
@@ -349,9 +347,9 @@
                   </td>
                   <td class="py-3.5 px-4 text-center text-sm text-slate-700">
                     <div class="review-actions review-actions--grid">
-                      <a class="review-action review-action--documents review-actions__documents" href="{{ url_for('documentos_alumno', cedula=alumno.CedAlum, volver='en_revision') }}">
-                        <span class="material-symbols-outlined" aria-hidden="true">folder_open</span>
-                        Ver documentos
+                      <a class="review-action review-action--profile review-actions__profile" href="{{ url_for('perfil_alumno', cedula=alumno.CedAlum, volver='en_revision') }}">
+                        <span class="material-symbols-outlined" aria-hidden="true">account_box</span>
+                        Ver perfil
                       </a>
                       {% if session.get('rol') in ['administrador', 'empleado'] %}
                         {% if alumno.WhatsAppUrl %}

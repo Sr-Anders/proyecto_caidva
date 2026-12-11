@@ -6,18 +6,29 @@
   gap: 0.5rem;
 }
 
+.review-actions--column {
+  flex-direction: column;
+  align-items: stretch;
+}
+
+.review-actions--column > .review-action,
+.review-actions--column form,
+.review-actions--column form .review-action {
+  width: 100%;
+}
+
 .review-actions--grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(10rem, 1fr));
+  grid-template-columns: repeat(2, minmax(12rem, 1fr));
   grid-template-areas:
-    "documents approve"
+    "profile approve"
     "whatsapp deny"
     "notification archive";
   align-items: stretch;
 }
 
-.review-actions--grid .review-actions__documents {
-  grid-area: documents;
+.review-actions--grid .review-actions__profile {
+  grid-area: profile;
 }
 
 .review-actions--grid .review-actions__whatsapp {
@@ -59,7 +70,7 @@
 
 .review-action {
   display: inline-flex;
-  width: 10rem;
+  width: 12rem;
   min-height: 2.5rem;
   align-items: center;
   justify-content: center;
@@ -116,14 +127,14 @@
   background: #fef3c7;
 }
 
-.review-action--documents {
+.review-action--profile {
   color: #1d4ed8;
   background: #eff6ff;
   border-color: #bfdbfe;
   text-decoration: none;
 }
 
-.review-action--documents:hover {
+.review-action--profile:hover {
   background: #dbeafe;
 }
 
@@ -198,7 +209,7 @@
 }
 
 .review-notification--pending {
-  width: 10rem;
+  width: 12rem;
   min-height: 2.5rem;
   box-sizing: border-box;
   color: #475569;

@@ -1,5 +1,5 @@
 from flask import Flask, abort, render_template, request, redirect, url_for, session, flash, send_file
-from datetime import datetime
+from datetime import date, datetime
 import hmac
 import mysql.connector
 import mimetypes
@@ -185,6 +185,24 @@ def _get_sidebar_counts(cursor):
         'total_archivados': counts['total_archivados'],
         'total_empleados': counts['total_empleados'],
     }
+
+
+def _add_student_ages(students):
+    today = date.today()
+    for student in students:
+        birth_date = student.get('FecNacAlum')
+        if isinstance(birth_date, datetime):
+            birth_date = birth_date.date()
+        if isinstance(birth_date, str):
+            try:
+                birth_date = datetime.strptime(birth_date, '%Y-%m-%d').date()
+            except ValueError:
+                birth_date = None
+        student['EdadAlum'] = (
+            today.year - birth_date.year
+            - ((today.month, today.day) < (birth_date.month, birth_date.day))
+            if birth_date else None
+        )
 
 
 def _resolve_document_file(stored_path):
@@ -652,8 +670,12 @@ def dashboard():
         res_revision = cursor.fetchone()
         total_revision = res_revision['total_rev'] if res_revision else 0
 
-        cursor.execute("SELECT NomAlum, ApeAlum, CedAlum, FecNacAlum, NumTelAlum FROM alumno WHERE Archivado = 0 AND EstadoAlum = 'Aprobado'")
+        cursor.execute(
+            """SELECT * FROM alumno
+               WHERE Archivado = 0 AND EstadoAlum = 'Aprobado'"""
+        )
         alumnos = cursor.fetchall()
+        _add_student_ages(alumnos)
 
         cursor.execute("SELECT COUNT(*) AS total_p FROM alumno WHERE Archivado = 0 AND EstadoAlum = 'Pendiente'")
         res_pendientes = cursor.fetchone()
@@ -684,6 +706,7 @@ def pre_registros():
 
         cursor.execute("SELECT * FROM alumno WHERE Archivado = 0 AND EstadoAlum = 'Pendiente'")
         alumnos_pendientes = cursor.fetchall()
+        _add_student_ages(alumnos_pendientes)
 
         cursor.execute("SELECT COUNT(*) AS total FROM alumno WHERE Archivado = 0 AND EstadoAlum = 'Aprobado'")
         resultado = cursor.fetchone()
@@ -814,6 +837,7 @@ def archivados():
                ORDER BY ApeAlum, NomAlum"""
         )
         alumnos_archivados = cursor.fetchall()
+        _add_student_ages(alumnos_archivados)
         sidebar_counts = _get_sidebar_counts(cursor)
     finally:
         cursor.close()
@@ -832,6 +856,7 @@ def en_revision():
 
         cursor.execute("SELECT * FROM alumno WHERE Archivado = 0 AND EstadoAlum = 'En Revisión'")
         alumnos_en_revision = cursor.fetchall()
+        _add_student_ages(alumnos_en_revision)
 
         cursor.execute("SELECT COUNT(*) AS total_rev FROM alumno WHERE Archivado = 0 AND EstadoAlum = 'En revisión'")
         res_revision = cursor.fetchone()
@@ -867,6 +892,7 @@ def denegados():
 
         cursor.execute("SELECT * FROM alumno WHERE Archivado = 0 AND EstadoAlum = 'Denegado'")
         alumnos_denegados = cursor.fetchall()
+        _add_student_ages(alumnos_denegados)
 
         cursor.execute("SELECT COUNT(*) AS total_den FROM alumno WHERE Archivado = 0 AND EstadoAlum = 'Denegado'")
         res_denegados = cursor.fetchone()
@@ -891,6 +917,7 @@ def denegados():
     return redirect(url_for('login'))
 
 @app.route('/admin/alumnos/<cedula>/documentos')
+@app.route('/admin/alumnos/<cedula>/perfil', endpoint='perfil_alumno')
 def documentos_alumno(cedula):
     if session.get('rol') not in RECORD_VIEW_ROLES:
         return redirect(url_for('login'))
@@ -899,13 +926,13 @@ def documentos_alumno(cedula):
     cursor = conn.cursor(dictionary=True)
     try:
         cursor.execute(
-            """SELECT CedAlum, NomAlum, ApeAlum, InfMedAlum
-               FROM alumno WHERE CedAlum = %s""",
+            "SELECT * FROM alumno WHERE CedAlum = %s",
             (cedula,)
         )
         alumno = cursor.fetchone()
         if not alumno:
             abort(404)
+        _add_student_ages([alumno])
 
         cursor.execute(
             """SELECT TipoDocumento, RutaDocumento
@@ -947,7 +974,7 @@ def documentos_alumno(cedula):
     }
     return_endpoint = return_endpoints.get(request.args.get('volver'), 'dashboard')
     return render_template(
-        'documentos_alumno.html',
+        'perfil_alumno.html',
         alumno=alumno,
         documentos=documentos,
         volver_url=url_for(return_endpoint),
